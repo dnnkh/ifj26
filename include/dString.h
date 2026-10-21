@@ -14,5 +14,7 @@ typedef struct {
 String* string_new(size_t capacity);
 void string_free(String *string);
 bool string_appendChar(String *string, char ch);
+// Allocates a copy of string. Returns NULL on failed malloc.
+String* string_copy(String *string);
 
 #endif
