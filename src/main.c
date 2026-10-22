@@ -13,11 +13,10 @@ int main() {
     Token token = scanner_nextToken(scanner);
 
     while (token.type != TT_EndOfFile) {
-        string_print(token.value);
-        printf("\n");
+        printf("%s\n", token.value->string);
 
         if (token.value) {
-            free(token.value);
+            string_free(token.value);
         }
 
         token = scanner_nextToken(scanner);

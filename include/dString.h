@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 typedef struct {
-    char *characters;
+    char *string;
     size_t length;
     size_t capacity;
 } String;
@@ -17,6 +17,5 @@ bool string_appendChar(String *string, char ch);
 void string_clear(String *string);
 // Allocates a copy of string. Returns NULL on failed malloc.
 String* string_copy(String *string);
-void string_print(String *string);
 
 #endif

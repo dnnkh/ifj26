@@ -17,11 +17,13 @@ String* string_new(size_t capacity) {
     string->capacity = capacity > MIN_CAPACITY ? capacity : MIN_CAPACITY;
     string->length = 0;
 
-    string->characters = malloc(string->capacity);
-    if (!string->characters) {
+    string->string = malloc(string->capacity + 1);
+    if (!string->string) {
         free(string);
         return NULL;
     }
+
+    string->string[0] = '\0';
 
     return string;
 }
@@ -30,12 +32,13 @@ void string_clear(String *string) {
     assert(string != NULL);
 
     string->length = 0;
+    string->string[0] = '\0';
 }
 
 void string_free(String *string) {
     assert(string != NULL);
 
-    free(string->characters);
+    free(string->string);
     free(string);
 }
 
@@ -49,17 +52,19 @@ bool string_appendChar(String *string, char character) {
 
         size_t newCapacity = string->capacity * 2;
 
-        char *newCharacters = realloc(string->characters, newCapacity);
+        char *newCharacters = realloc(string->string, newCapacity + 1);
         if (!newCharacters) {
             return false;
         }
-        
-        string->characters = newCharacters;
+
+        string->string = newCharacters;
         string->capacity = newCapacity;
     }
-    
-    string->characters[string->length] = character;
+
+    string->string[string->length] = character;
     string->length++;
+
+    string->string[string->length] = '\0';
 
     return true;
 }
@@ -72,12 +77,9 @@ String* string_copy(String *string) {
         return NULL;
     }
 
-    memcpy(copy->characters, string->characters, string->length);
+    memcpy(copy->string, string->string, string->length);
     copy->length = string->length;
+    copy->string[copy->length] = '\0';
 
     return copy;
-}
-
-void string_print(String *string) {
-    fwrite(string->characters, sizeof(char), string->length, stdout);
 }
