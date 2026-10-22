@@ -26,6 +26,12 @@ String* string_new(size_t capacity) {
     return string;
 }
 
+void string_clear(String *string) {
+    assert(string != NULL);
+
+    string->length = 0;
+}
+
 void string_free(String *string) {
     assert(string != NULL);
 
@@ -70,4 +76,8 @@ String* string_copy(String *string) {
     copy->length = string->length;
 
     return copy;
+}
+
+void string_print(String *string) {
+    fwrite(string->characters, sizeof(char), string->length, stdout);
 }
