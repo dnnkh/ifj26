@@ -3,11 +3,12 @@
 
 #include "scanner.h"
 #include "dString.h"
+#include "exitCode.h"
 
 int main() {
     Scanner *scanner = scanner_new();
     if (!scanner) {
-        return 99;
+        return InternalError;
     }
 
     Token token = scanner_nextToken(scanner);
