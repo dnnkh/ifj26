@@ -3,13 +3,23 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include "dString.h"
+#include "token.h"
 
 typedef struct {
+    bool reading;
+
     size_t row;
     size_t column;
-    size_t length;
+
+    char current;
+    String *word;
+
+    Token token;
 } Scanner;
 
-void scanner_init(Scanner *scanner);
+Scanner* scanner_new();
+void scanner_free(Scanner *scanner);
+Token scanner_nextToken(Scanner *scanner);
 
 #endif

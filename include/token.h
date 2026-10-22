@@ -1,6 +1,8 @@
 #ifndef _TOKEN_H_
 #define _TOKEN_H_
 
+#include "dString.h"
+
 typedef enum {
     TT_EndOfFile,
 
@@ -49,7 +51,7 @@ typedef enum {
 
 typedef struct {
     TokenType type;
-    char *value;
+    String *value;
 } Token;
 
 #endif
