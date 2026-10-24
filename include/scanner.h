@@ -13,6 +13,7 @@ typedef struct {
     size_t column;
 
     char current;
+    char next;
     String *word;
 
     Token token;

@@ -8,17 +8,23 @@ typedef enum {
 
     TT_Identifier,
 
-    TT_D_Colon,
-    TT_D_Dot,
-    TT_D_LeftParenthesis,
-    TT_D_RightParenthesis,
+    TT_Colon,
+    TT_Dot,
+    TT_LeftParenthesis,
+    TT_RightParenthesis,
+    TT_ExclamationMark,
+    TT_Assign,
 
     TT_OP_Minus,
     TT_OP_Plus,
     TT_OP_Lower,
     TT_OP_Greater,
+    TT_OP_LowerEqual,
+    TT_OP_GreaterEqual,
     TT_OP_Star,
-    TT_OP_Equals,
+    TT_OP_Backslash,
+    TT_OP_Equal,
+    TT_OP_NotEqual,
 
     TT_L_Int,
     TT_L_Double,
@@ -49,9 +55,13 @@ typedef enum {
     TT_K_type,
 } TokenType;
 
+extern const char *TokenTypeToString[];
+
 typedef struct {
     TokenType type;
     String *value;
+    size_t row;
+    size_t column;
 } Token;
 
 #endif

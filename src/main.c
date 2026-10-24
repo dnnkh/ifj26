@@ -4,6 +4,7 @@
 #include "scanner.h"
 #include "dString.h"
 #include "exitCode.h"
+#include "token.h"
 
 int main() {
     Scanner *scanner = scanner_new();
@@ -14,10 +15,11 @@ int main() {
     Token token = scanner_nextToken(scanner);
 
     while (token.type != TT_EndOfFile) {
-        printf("%s\n", token.value->string);
-
         if (token.value) {
+            printf("test.scala %ld:%ld %s %s\n", token.row, token.column, TokenTypeToString[token.type], token.value->string);
             string_free(token.value);
+        } else {
+            printf("test.scala %ld:%ld %s\n", token.row, token.column, TokenTypeToString[token.type]);
         }
 
         token = scanner_nextToken(scanner);
