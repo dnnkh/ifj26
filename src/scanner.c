@@ -36,6 +36,17 @@ static void next(Scanner *scanner) {
     }
 }
 
+static void skipComment(Scanner *scanner) {
+    assert(scanner != NULL);
+
+    next(scanner);
+    next(scanner);
+
+    while (scanner->reading && scanner->current != '\n') {
+        next(scanner);
+    }
+}
+
 static void collectDelimiter(Scanner *scanner) {
     scanner->token.row = scanner->row;
     scanner->token.column = scanner->column;
@@ -197,14 +208,26 @@ void scanner_free(Scanner *scanner) {
 Token scanner_nextToken(Scanner *scanner) {
     assert(scanner != NULL);
 
-    // Skip whitespace
-    while (scanner->reading && IS_WHITESPACE(scanner->current)) {
-        next(scanner);
-    }
+    bool foundToken = false;
 
-    if (!scanner->reading) {
-        setToken(scanner, TT_EndOfFile, NULL);
-        return scanner->token;
+    while (!foundToken) {
+        foundToken = true;
+
+        // Skip whitespace
+        while (scanner->reading && IS_WHITESPACE(scanner->current)) {
+            next(scanner);
+        }
+
+        if (!scanner->reading) {
+            setToken(scanner, TT_EndOfFile, NULL);
+            return scanner->token;
+        }
+
+        // Skip comments
+        if (scanner->current == '/' && scanner->next == '/') {
+            skipComment(scanner);
+            foundToken = false;
+        }
     }
 
     scanner->token.row = scanner->row;
