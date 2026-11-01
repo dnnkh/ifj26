@@ -1,0 +1,158 @@
+#include "symtable.h"
+
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#define START_CAPACITY 16
+
+static size_t hash(char *key) {
+    assert(key != NULL);
+    size_t hash = 0;
+
+    for (int i = 0; key[i] != '\0'; i++) {
+        hash = hash * 131 + key[i];
+    }
+
+    return hash;
+}
+
+static bool findSlot(SymTable *table, char *key, size_t *index) {
+    assert(table != NULL);
+    size_t i = hash(key) % table->capacity;
+
+    while (table->slots[i].key != NULL) {
+        if (strcmp(table->slots[i].key, key) == 0) {
+            *index = i;
+            return true;
+        }
+
+        i++;
+        i = i % table->capacity;
+    }
+
+    *index = i;
+    return false;
+}
+
+static bool grow(SymTable *table) {
+    assert(table != NULL);
+
+    if (table->capacity > SIZE_MAX / 2) {
+        return false;
+    }
+
+    // Allocate new slots
+    size_t newCapacity = table->capacity * 2;
+    Slot *newSlots = malloc(newCapacity * sizeof(Slot));
+    if (newSlots == NULL) {
+        return false;
+    }
+
+    for (size_t i = 0; i < newCapacity; i++) {
+        newSlots[i].key = NULL;
+        newSlots[i].value = NULL;
+    }
+
+    // Move slots
+    for (size_t i = 0; i < table->capacity; i++) {
+        if (table->slots[i].key != NULL) {
+            int index = hash(table->slots[i].key) % newCapacity;
+
+            while (newSlots[index].key != NULL) {
+                index = (index + 1) % newCapacity;
+            }
+
+            newSlots[index].key = table->slots[i].key;
+            newSlots[index].value = table->slots[i].value;
+        }
+    }
+
+    free(table->slots);
+    table->slots = newSlots;
+    table->capacity = newCapacity;
+
+    return true;
+}
+
+SymTable *symtable_new() {
+    SymTable *table = malloc(sizeof(SymTable));
+    if (!table) {
+        return NULL;
+    }
+
+    table->capacity = START_CAPACITY;
+    table->size = 0;
+
+    table->slots = malloc(table->capacity * sizeof(Slot));
+    if (!table->slots) {
+        free(table);
+        return NULL;
+    }
+
+    for (size_t i = 0; i < table->capacity; i++) {
+        table->slots[i].key = NULL;
+        table->slots[i].value = NULL;
+    }
+
+    return table;
+}
+
+void symtable_free(SymTable *table) {
+    assert(table != NULL);
+
+    for (size_t i = 0; i < table->capacity; i++) {
+        free(table->slots[i].key);
+    }
+
+    free(table->slots);
+    free(table);
+}
+
+bool symtable_insert(SymTable *table, char *key, void *value) {
+    assert(table != NULL);
+    assert(key != NULL);
+
+    if ((double)table->size / (double)table->capacity >= 0.75) {
+        if (!grow(table)) {
+            return false;
+        }
+    }
+
+    // Find slot
+    size_t index;
+    bool keyExists = findSlot(table, key, &index);
+
+    if (keyExists) {
+        table->slots[index].value = value;
+        return true;
+    }
+
+    // Copy key
+    size_t length = strlen(key) + 1;
+    char *keyCopy = malloc(length);
+    if (!keyCopy) {
+        return false;
+    }
+    memcpy(keyCopy, key, length);
+
+    table->slots[index].key = keyCopy;
+    table->slots[index].value = value;
+    table->size++;
+
+    return true;
+}
+
+void *symtable_get(SymTable *table, char *key) {
+    assert(table != NULL);
+    assert(key != NULL);
+    
+    size_t index;
+    if (findSlot(table, key, &index)) {
+        return table->slots[index].value;
+    }
+
+    return NULL;
+}
