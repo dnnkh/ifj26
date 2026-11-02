@@ -100,7 +100,7 @@ SymTable *symtable_new() {
     table->slots = allocateSlots(table, table->capacity);
     if (!table->slots) {
         free(table);
-        return false;
+        return NULL;
     }
 
     return table;
