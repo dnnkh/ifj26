@@ -63,6 +63,9 @@ static bool grow(SymTable *table) {
 
     size_t newCapacity = table->capacity * 2;
     Slot *newSlots = allocateSlots(table, newCapacity);
+    if (!newSlots) {
+        return false;
+    }
 
     // Move slots
     for (size_t i = 0; i < table->capacity; i++) {
@@ -95,6 +98,10 @@ SymTable *symtable_new() {
     table->size = 0;
 
     table->slots = allocateSlots(table, table->capacity);
+    if (!table->slots) {
+        free(table);
+        return false;
+    }
 
     return table;
 }
