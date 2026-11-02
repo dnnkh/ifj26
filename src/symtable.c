@@ -13,7 +13,7 @@ static Slot* allocateSlots(SymTable *table, size_t capacity) {
 
     Slot *slots = malloc(capacity * sizeof(Slot));
     if (!slots) {
-        free(table);
+        free(slots);
         return NULL;
     }
 
