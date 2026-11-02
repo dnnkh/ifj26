@@ -8,12 +8,29 @@
 
 #define START_CAPACITY 16
 
+static Slot* allocateSlots(SymTable *table, size_t capacity) {
+    assert(table != NULL);
+
+    Slot *slots = malloc(capacity * sizeof(Slot));
+    if (!slots) {
+        free(table);
+        return NULL;
+    }
+
+    for (size_t i = 0; i < capacity; i++) {
+        slots[i].key = NULL;
+        slots[i].value = NULL;
+    }
+
+    return slots;
+}
+
 static size_t hash(char *key) {
     assert(key != NULL);
     size_t hash = 0;
 
-    for (int i = 0; key[i] != '\0'; i++) {
-        hash = hash * 131 + key[i];
+    for (size_t i = 0; key[i] != '\0'; i++) {
+        hash = hash * 131 + (unsigned char)key[i];
     }
 
     return hash;
@@ -44,22 +61,13 @@ static bool grow(SymTable *table) {
         return false;
     }
 
-    // Allocate new slots
     size_t newCapacity = table->capacity * 2;
-    Slot *newSlots = malloc(newCapacity * sizeof(Slot));
-    if (newSlots == NULL) {
-        return false;
-    }
-
-    for (size_t i = 0; i < newCapacity; i++) {
-        newSlots[i].key = NULL;
-        newSlots[i].value = NULL;
-    }
+    Slot *newSlots = allocateSlots(table, newCapacity);
 
     // Move slots
     for (size_t i = 0; i < table->capacity; i++) {
         if (table->slots[i].key != NULL) {
-            int index = hash(table->slots[i].key) % newCapacity;
+            size_t index = hash(table->slots[i].key) % newCapacity;
 
             while (newSlots[index].key != NULL) {
                 index = (index + 1) % newCapacity;
@@ -86,16 +94,7 @@ SymTable *symtable_new() {
     table->capacity = START_CAPACITY;
     table->size = 0;
 
-    table->slots = malloc(table->capacity * sizeof(Slot));
-    if (!table->slots) {
-        free(table);
-        return NULL;
-    }
-
-    for (size_t i = 0; i < table->capacity; i++) {
-        table->slots[i].key = NULL;
-        table->slots[i].value = NULL;
-    }
+    table->slots = allocateSlots(table, table->capacity);
 
     return table;
 }
