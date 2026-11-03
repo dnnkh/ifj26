@@ -4,7 +4,7 @@
 #include "dString.h"
 
 typedef enum {
-    TT_EndOfFile,
+    TT_EndOfFile = 1,
 
     TT_Identifier,
 

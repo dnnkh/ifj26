@@ -5,11 +5,43 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "dString.h"
+#include "symtable.h"
 
 #define IS_WHITESPACE(ch) (ch == ' ' || ch == EOF || (ch >= '\t' && ch <= '\r'))
 #define IS_DELIMITER(ch) (IS_WHITESPACE(ch) || (ch >= '(' && ch <= '/') || (ch >= '<' && ch <= '>') || ch == ':' || ch == '"' || ch == '!')
 
+static const char *keywords[] = {
+    "def", "do", "Double", "else", "if", "import", "Int", "return", "String", "then", "Unit",
+    "val", "var", "while", "Boolean", "case", "class", "extension", "for", "List", "match", "type"
+};
+
+static const TokenType keywordTypes[] = {
+    TT_K_def, TT_K_do, TT_K_Double, TT_K_else, TT_K_if, TT_K_import, TT_K_Int, TT_K_return, TT_K_String,
+    TT_K_then, TT_K_Unit, TT_K_val, TT_K_var, TT_K_while, TT_K_Boolean, TT_K_case, TT_K_class, TT_K_extension,
+    TT_K_for, TT_K_List, TT_K_match, TT_K_type
+};
+
+static bool initKeywordsTable(Scanner *scanner) {
+    assert(scanner != NULL);
+
+    scanner->keywords = symtable_new();
+    if (!scanner->keywords) {
+        return false;
+    }
+
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
+        if (!symtable_insert(scanner->keywords, keywords[i], (void *)keywordTypes[i])) {
+            symtable_free(scanner->keywords);
+            return false;
+        }
+    }
+
+    return true;
+}
+
 static void setToken(Scanner *scanner, TokenType type, String *value) {
+    assert(scanner != NULL);
+
     scanner->token.type = type;
 
     if (value == NULL) {
@@ -20,6 +52,8 @@ static void setToken(Scanner *scanner, TokenType type, String *value) {
 }
 
 static void next(Scanner *scanner) {
+    assert(scanner != NULL);
+
     scanner->current = scanner->next;
     scanner->next = fgetc(stdin);
 
@@ -48,6 +82,8 @@ static void skipComment(Scanner *scanner) {
 }
 
 static void collectDelimiter(Scanner *scanner) {
+    assert(scanner != NULL);
+
     scanner->token.row = scanner->row;
     scanner->token.column = scanner->column;
 
@@ -177,20 +213,22 @@ Scanner* scanner_new() {
     }
 
     scanner->reading = true;
-
-    scanner->row = 1;
-    scanner->column = 0;
-
+    
     scanner->word = string_new(16);
     if (!scanner->word) {
         free(scanner);
         return NULL;
     }
 
-    scanner->token.type = TT_EndOfFile;
-    scanner->token.value = NULL;
-    scanner->token.row = 1;
-    scanner->token.column = 0;
+    if (!initKeywordsTable(scanner)) {
+        string_free(scanner->word);
+        free(scanner);
+        return NULL;
+    }
+    
+    scanner->row = 1;
+    scanner->column = 0;
+    setToken(scanner, TT_EndOfFile, NULL);
 
     scanner->next = fgetc(stdin);
     next(scanner);
@@ -245,6 +283,13 @@ Token scanner_nextToken(Scanner *scanner) {
     while (scanner->reading && !IS_DELIMITER(scanner->current)) {
         string_appendChar(scanner->word, (char)scanner->current);
         next(scanner);
+    }
+
+    // Classify token
+    TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
+    if (keywordType != 0) {
+        setToken(scanner, keywordType, NULL);
+        return scanner->token;
     }
 
     setToken(scanner, TT_Identifier, scanner->word);

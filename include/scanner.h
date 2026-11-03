@@ -5,8 +5,11 @@
 #include <stdbool.h>
 #include "dString.h"
 #include "token.h"
+#include "symtable.h"
 
 typedef struct {
+    SymTable *keywords;
+
     bool reading;
 
     size_t row;
