@@ -17,7 +17,7 @@ typedef struct {
 
 SymTable *symtable_new();
 void symtable_free(SymTable *table);
-bool symtable_insert(SymTable *table, char *key, void *value);
+bool symtable_insert(SymTable *table, const char *key, void *value);
 void *symtable_get(SymTable *table, char *key);
 
 #endif

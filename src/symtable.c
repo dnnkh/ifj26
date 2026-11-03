@@ -25,7 +25,7 @@ static Slot* allocateSlots(SymTable *table, size_t capacity) {
     return slots;
 }
 
-static size_t hash(char *key) {
+static size_t hash(const char *key) {
     assert(key != NULL);
     size_t hash = 0;
 
@@ -36,7 +36,7 @@ static size_t hash(char *key) {
     return hash;
 }
 
-static bool findSlot(SymTable *table, char *key, size_t *index) {
+static bool findSlot(SymTable *table, const char *key, size_t *index) {
     assert(table != NULL);
     size_t i = hash(key) % table->capacity;
 
@@ -117,7 +117,7 @@ void symtable_free(SymTable *table) {
     free(table);
 }
 
-bool symtable_insert(SymTable *table, char *key, void *value) {
+bool symtable_insert(SymTable *table, const char *key, void *value) {
     assert(table != NULL);
     assert(key != NULL);
 
