@@ -240,6 +240,7 @@ void scanner_free(Scanner *scanner) {
     assert(scanner != NULL);
 
     string_free(scanner->word);
+    symtable_free(scanner->keywords);
     free(scanner);
 }
 
