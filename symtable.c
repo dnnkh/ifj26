@@ -5,6 +5,7 @@
  */
 
 #include "symtable.h"
+#define SYMTABLE_SIZE 101
 
 /* stav bunky tabulky */
 typedef enum {
@@ -20,4 +21,11 @@ typedef struct {
     DataType type;
     SymbolKind kind;
     bool modifiable;
+    int param_count; 
+    DataType *param_types;
 } Cell;
+
+struct symtable { 
+    Cell cells[SYMTABLE_SIZE];
+    int cell_count;
+};
