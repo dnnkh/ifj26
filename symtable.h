@@ -8,6 +8,7 @@
 #define SYMTABLE_H
 
 #include <stdbool.h>
+#include <stdlib.h>
 
 /* datove typy jazyka IFJ26 */
 typedef enum {
@@ -24,5 +25,8 @@ typedef enum {
     SYM_VARIABLE,
     SYM_FUNCTION
 } SymbolKind;
+
+/* vytvori novou prazdnou tabulku, vraci NULL pri chybe */
+Symtable *symtable_create(void);
 
 #endif

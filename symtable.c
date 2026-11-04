@@ -3,7 +3,7 @@
  * Soubor:  symtable.c - tabulka symbolů (TRP s implicitním zřetězením)
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
-
+#include <stdlib.h>
 #include "symtable.h"
 #define SYMTABLE_SIZE 101
 
@@ -39,4 +39,18 @@ static unsigned long symtable_hash(const char *key)
   while ((c = *key++))
     hash = ((hash << 5) + hash) + (unsigned char)c;
   return hash % SYMTABLE_SIZE;
+}
+
+Symtable *symtable_create(void)
+{
+    Symtable *tabel = malloc(sizeof(Symtable));
+    if (tabel == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        tabel->cells[i].key = NULL;
+        tabel->cells[i].state = CELL_EMPTY;   
+    }
+    tabel->cell_count = 0;
+    return tabel;                          
 }
