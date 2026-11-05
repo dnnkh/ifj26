@@ -68,3 +68,30 @@ SymbolData *symtable_search(Symtable *t, const char *key)
     }
     return NULL;
 }
+
+bool symtable_insert(Symtable *t, const char *key, SymbolData data)
+{
+    if (symtable_search(t, key) != NULL) {
+        return false;
+    }
+    if (t->cell_count == SYMTABLE_SIZE - 1) {
+        return false;
+    }
+    unsigned long index = symtable_hash(key);
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if (t->cells[index].state != CELL_USED) {
+            char *copy = malloc(strlen(key) + 1);
+            if (copy == NULL) {
+                return false;
+            }
+            strcpy(copy, key);
+            t->cells[index].key = copy;    
+            t->cells[index].data = data;     
+            t->cells[index].state = CELL_USED;
+            t->cell_count++;              
+            return true;
+        }
+        index = (index + 1) % SYMTABLE_SIZE;
+    }
+    return false;
+}
