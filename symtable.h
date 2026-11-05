@@ -26,6 +26,15 @@ typedef enum {
     SYM_FUNCTION
 } SymbolKind;
 
+/* informace o symbolu */ 
+typedef struct {
+ DataType type;
+    SymbolKind kind;
+    bool modifiable;
+    int param_count; 
+    DataType *param_types;
+ } SymbolData;
+ 
 /* vytvori novou prazdnou tabulku, vraci NULL pri chybe */
 Symtable *symtable_create(void);
 

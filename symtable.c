@@ -18,11 +18,7 @@ typedef enum {
 typedef struct {
     char *key;
     CellState state;
-    DataType type;
-    SymbolKind kind;
-    bool modifiable;
-    int param_count; 
-    DataType *param_types;
+    SymbolData data;
 } Cell;
 
 struct symtable { 
