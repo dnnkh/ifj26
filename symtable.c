@@ -46,7 +46,9 @@ Symtable *symtable_create(void)
     }
     for (int i = 0; i < SYMTABLE_SIZE; i++) {
         tabel->cells[i].key = NULL;
-        tabel->cells[i].state = CELL_EMPTY;   
+        tabel->cells[i].state = CELL_EMPTY;
+        tabel->cells[i].data.param_types = NULL;
+
     }
     tabel->cell_count = 0;
     return tabel;                          
@@ -117,4 +119,13 @@ bool symtable_delete(Symtable *t, const char *key)
         index = (index + 1) % SYMTABLE_SIZE;        
     }
     return false;
+}
+
+void symtable_free(Symtable *t)
+{
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        free(t->cells[i].key);
+        free(t->cells[i].data.param_types);
+    }
+    free(t);
 }

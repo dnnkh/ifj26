@@ -50,4 +50,7 @@ bool symtable_insert(Symtable *t, const char *key, SymbolData data);
 /* odstrani symbol */
 bool symtable_delete(Symtable *t, const char *key);
 
+/* uvolni celou tabulku vcetne vsech jmen */
+void symtable_free(Symtable *t);
+
 #endif
