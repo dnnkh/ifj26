@@ -34,8 +34,11 @@ typedef struct {
     int param_count; 
     DataType *param_types;
  } SymbolData;
- 
+
 /* vytvori novou prazdnou tabulku, vraci NULL pri chybe */
 Symtable *symtable_create(void);
+
+/* vyhleda symbol podle jmena */
+SymbolData *symtable_search(Symtable *t, const char *key);
 
 #endif

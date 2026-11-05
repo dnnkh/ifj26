@@ -5,6 +5,7 @@
  */
 #include <stdlib.h>
 #include "symtable.h"
+#include <string.h>
 #define SYMTABLE_SIZE 101
 
 /* stav bunky tabulky */
@@ -49,4 +50,21 @@ Symtable *symtable_create(void)
     }
     tabel->cell_count = 0;
     return tabel;                          
+}
+
+SymbolData *symtable_search(Symtable *t, const char *key)
+{
+    unsigned long index = symtable_hash(key);
+
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if ( t->cells[index].state == CELL_EMPTY) {
+            return NULL;
+        }
+        if ( t->cells[index].state == CELL_USED
+ && strcmp(t->cells[index].key, key) == 0) {
+            return &t->cells[index].data;
+        }
+        index = (index + 1) % SYMTABLE_SIZE;
+    }
+    return NULL;
 }
