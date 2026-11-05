@@ -8,7 +8,6 @@
 #define SYMTABLE_H
 
 #include <stdbool.h>
-#include <stdlib.h>
 
 /* datove typy jazyka IFJ26 */
 typedef enum {
@@ -35,10 +34,17 @@ typedef struct {
     DataType *param_types;
  } SymbolData;
 
+ /* tabulka symbolu */
+typedef struct symtable Symtable;
+
 /* vytvori novou prazdnou tabulku, vraci NULL pri chybe */
 Symtable *symtable_create(void);
 
 /* vyhleda symbol podle jmena */
 SymbolData *symtable_search(Symtable *t, const char *key);
+
+/* vlozi novy symbol. 
+vraci false pokud uz existuje nebo neni misto/pamet */
+bool symtable_insert(Symtable *t, const char *key, SymbolData data);
 
 #endif
