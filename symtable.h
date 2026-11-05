@@ -47,4 +47,7 @@ SymbolData *symtable_search(Symtable *t, const char *key);
 vraci false pokud uz existuje nebo neni misto/pamet */
 bool symtable_insert(Symtable *t, const char *key, SymbolData data);
 
+/* odstrani symbol */
+bool symtable_delete(Symtable *t, const char *key);
+
 #endif

@@ -95,3 +95,26 @@ bool symtable_insert(Symtable *t, const char *key, SymbolData data)
     }
     return false;
 }
+
+bool symtable_delete(Symtable *t, const char *key)
+{
+    unsigned long index = symtable_hash(key);
+
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if (t->cells[index].state == CELL_EMPTY) {
+            return false;
+        }
+        if (t->cells[index].state == CELL_USED &&
+            strcmp(t->cells[index].key, key) == 0) {
+            free(t->cells[index].key);
+            free(t->cells[index].data.param_types);
+            t->cells[index].key = NULL;
+            t->cells[index].data.param_types = NULL;   
+            t->cells[index].state = CELL_DELETED;
+            t->cell_count--;
+            return true;
+        }
+        index = (index + 1) % SYMTABLE_SIZE;        
+    }
+    return false;
+}
