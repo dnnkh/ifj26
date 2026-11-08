@@ -144,3 +144,25 @@ ScopeStack *stack = malloc(sizeof(ScopeStack));
     stack->count = 0;
     return stack;   
 }
+
+bool scope_push(ScopeStack *s) {
+    if (s->count == SCOPE_MAX) {
+        return false;
+    }
+    Symtable *t = symtable_create();
+    if (t == NULL) {
+        return false;
+    }
+    s->tables[s->count] = t;
+    s->count++;
+    return true;
+}
+
+void scope_pop(ScopeStack *s)
+{
+    if (s->count == 0) {
+        return;
+    }
+    s->count--;
+    symtable_free(s->tables[s->count]);
+}

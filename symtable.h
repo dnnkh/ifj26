@@ -58,4 +58,12 @@ typedef struct scope_stack ScopeStack;
 /* vytvori prazdny zasobnik rozsahu platnosti */
 ScopeStack *scope_create(void);
 
+/* vstup do noveho bloku: 
+prida tabulku na vrchol */
+bool scope_push(ScopeStack *s);
+
+/* vystup z bloku: 
+odstrani a uvolni tabulku na vrcholu */
+void scope_pop(ScopeStack *s);
+
 #endif
