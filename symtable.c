@@ -7,6 +7,7 @@
 #include "symtable.h"
 #include <string.h>
 #define SYMTABLE_SIZE 101
+#define SCOPE_MAX 64
 
 /* stav bunky tabulky */
 typedef enum {
@@ -128,4 +129,18 @@ void symtable_free(Symtable *t)
         free(t->cells[i].data.param_types);
     }
     free(t);
+}
+
+struct scope_stack {
+    Symtable *tables[SCOPE_MAX];
+    int count;
+};
+
+ScopeStack *scope_create(void) {
+ScopeStack *stack = malloc(sizeof(ScopeStack));
+    if (stack == NULL) {
+        return NULL;
+    }
+    stack->count = 0;
+    return stack;   
 }

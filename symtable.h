@@ -53,4 +53,9 @@ bool symtable_delete(Symtable *t, const char *key);
 /* uvolni celou tabulku vcetne vsech jmen */
 void symtable_free(Symtable *t);
 
+typedef struct scope_stack ScopeStack;
+
+/* vytvori prazdny zasobnik rozsahu platnosti */
+ScopeStack *scope_create(void);
+
 #endif
