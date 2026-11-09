@@ -176,11 +176,18 @@ bool scope_insert(ScopeStack *s, const char *key, SymbolData data)
 }
 
 SymbolData *scope_lookup(ScopeStack *s, const char *key){
-for (int i = s->count - 1; i >= 0; i--) {
-SymbolData *found = symtable_search(s->tables[i], key);
-if (found != NULL) {
-return found;
+    for (int i = s->count - 1; i >= 0; i--) {
+        SymbolData *found = symtable_search(s->tables[i], key);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
 }
-}
-return NULL;
+
+void scope_free(ScopeStack *s) { 
+    while (s->count > 0) { 
+    scope_pop(s);
+    } 
+    free(s); 
 }

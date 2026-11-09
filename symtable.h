@@ -72,4 +72,7 @@ bool scope_insert(ScopeStack *s, const char *key, SymbolData data);
 /* vyhleda symbol od nejvnitrnejsiho bloku k vnejsimu */
 SymbolData *scope_lookup(ScopeStack *s, const char *key);
 
+/* uvolni cely zasobnik vcetne vsech tabulek */
+void scope_free(ScopeStack *s);
+
 #endif
