@@ -66,4 +66,10 @@ bool scope_push(ScopeStack *s);
 odstrani a uvolni tabulku na vrcholu */
 void scope_pop(ScopeStack *s);
 
+/*  vlozi symbol do aktualniho bloku */
+bool scope_insert(ScopeStack *s, const char *key, SymbolData data);
+
+/* vyhleda symbol od nejvnitrnejsiho bloku k vnejsimu */
+SymbolData *scope_lookup(ScopeStack *s, const char *key);
+
 #endif

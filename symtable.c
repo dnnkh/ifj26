@@ -166,3 +166,21 @@ void scope_pop(ScopeStack *s)
     s->count--;
     symtable_free(s->tables[s->count]);
 }
+
+bool scope_insert(ScopeStack *s, const char *key, SymbolData data)
+{
+    if (s->count == 0) {
+        return false;
+    }
+    return symtable_insert(s->tables[s->count - 1], key, data);
+}
+
+SymbolData *scope_lookup(ScopeStack *s, const char *key){
+for (int i = s->count - 1; i >= 0; i--) {
+SymbolData *found = symtable_search(s->tables[i], key);
+if (found != NULL) {
+return found;
+}
+}
+return NULL;
+}
