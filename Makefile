@@ -1,5 +1,5 @@
 CC      := gcc
-CFLAGS  := -Wall -Wextra -Wpedantic -std=c11 -Iinclude
+CFLAGS  := -Wall -Wextra -Wpedantic -std=c11 -Iinclude -g
 TARGET  := compiler
 
 SRCS    := $(wildcard src/*.c)

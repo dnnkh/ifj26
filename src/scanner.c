@@ -9,6 +9,13 @@
 
 #define IS_WHITESPACE(ch) (ch == ' ' || ch == EOF || (ch >= '\t' && ch <= '\r'))
 #define IS_DELIMITER(ch) (IS_WHITESPACE(ch) || (ch >= '(' && ch <= '/') || (ch >= '<' && ch <= '>') || ch == ':' || ch == '"' || ch == '!')
+#define IS_DIGIT(ch) (ch >= '0' && ch <= '9')
+
+typedef enum {
+    Valid,
+    Invalid,
+    DifferentType
+} Result;
 
 static const char *keywords[] = {
     "def", "do", "Double", "else", "if", "import", "Int", "return", "String", "then", "Unit",
@@ -39,7 +46,7 @@ static bool initKeywordsTable(Scanner *scanner) {
     return true;
 }
 
-static void setToken(Scanner *scanner, TokenType type, String *value) {
+static void setToken(Scanner *scanner, Token *token, TokenType type, String *value) {
     assert(scanner != NULL);
 
     scanner->token.type = type;
@@ -49,6 +56,8 @@ static void setToken(Scanner *scanner, TokenType type, String *value) {
     } else {
         scanner->token.value = string_copy(value);
     }
+
+    *token = scanner->token;
 }
 
 static void next(Scanner *scanner) {
@@ -81,94 +90,124 @@ static void skipComment(Scanner *scanner) {
     }
 }
 
-static void collectDelimiter(Scanner *scanner) {
+static Result isWordInteger(Scanner *scanner) {
+    if (!IS_DIGIT(scanner->word->string[0])) {
+        return DifferentType;
+    }
+
+    for (size_t i = 0; i < scanner->word->length; i++) {
+        if (!(IS_DIGIT(scanner->word->string[i]) || scanner->word->string[i] == '_')) {
+            return DifferentType;
+        }
+    }
+
+    if (scanner->word->string[0] != '0') {
+        return Valid;
+    }
+
+    size_t zeroCount = 0;
+    size_t i;
+
+    for (i = 0; i < scanner->word->length; i++) {
+        if (scanner->word->string[i] == '0') {
+            zeroCount++;
+        }
+    }
+
+    if (scanner->word->string[i] != '0' && zeroCount > 1) {
+        return Invalid;
+    }
+
+    return Valid;
+}
+
+static void collectDelimiter(Scanner *scanner, Token *token) {
     assert(scanner != NULL);
 
     scanner->token.row = scanner->row;
     scanner->token.column = scanner->column;
 
-    TokenType type;
     String *value = NULL;
 
     switch (scanner->current) {
         case ':':
-            type = TT_Colon;
+            scanner->token.type = TT_Colon;
             next(scanner);
             break;
 
         case '.':
-            type = TT_Dot;
+            scanner->token.type = TT_Dot;
             next(scanner);
             break;
 
         case '(':
-            type = TT_LeftParenthesis;
+            scanner->token.type = TT_LeftParenthesis;
             next(scanner);
             break;
 
         case ')':
-            type = TT_RightParenthesis;
+            scanner->token.type = TT_RightParenthesis;
             next(scanner);
             break;
 
         case '!':
-            type = TT_ExclamationMark;
+            scanner->token.type = TT_ExclamationMark;
             next(scanner);
             if (scanner->current == '=') {
-                type = TT_OP_NotEqual;
+                scanner->token.type = TT_OP_NotEqual;
                 next(scanner);
             }
             break;
 
         case '=':
-            type = TT_Assign;
+            scanner->token.type = TT_Assign;
             next(scanner);
             if (scanner->current == '=') {
-                type = TT_OP_Equal;
+                scanner->token.type = TT_OP_Equal;
                 next(scanner);
             }
             break;
 
         case '+':
-            type = TT_OP_Plus;
+            scanner->token.type = TT_OP_Plus;
             next(scanner);
             break;
 
         case '-':
-            type = TT_OP_Minus;
+            scanner->token.type = TT_OP_Minus;
             next(scanner);
             break;
 
         case '<':
-            type = TT_OP_Lower;
+            scanner->token.type = TT_OP_Lower;
             next(scanner);
             if (scanner->current == '=') {
-                type = TT_OP_LowerEqual;
+                scanner->token.type = TT_OP_LowerEqual;
                 next(scanner);
             }
             break;
 
         case '>':
-            type = TT_OP_Greater;
+            scanner->token.type = TT_OP_Greater;
             next(scanner);
             if (scanner->current == '=') {
-                type = TT_OP_GreaterEqual;
+                scanner->token.type = TT_OP_GreaterEqual;
                 next(scanner);
             }
             break;
 
         case '*':
-            type = TT_OP_Star;
+            scanner->token.type = TT_OP_Star;
             next(scanner);
             break;
 
         case '/':
-            type = TT_OP_Backslash;
+            scanner->token.type = TT_OP_Backslash;
             next(scanner);
             break;
 
         case '"':
-            type = TT_L_String;
+            scanner->token.type = TT_L_String;
             
             string_clear(scanner->word);
             string_appendChar(scanner->word, (char)scanner->current);
@@ -198,12 +237,34 @@ static void collectDelimiter(Scanner *scanner) {
             break;
 
         default:
-            type = TT_Identifier;
+            scanner->token.type = TT_Identifier;
             next(scanner);
             break;
     }
 
-    setToken(scanner, type, value);
+    setToken(scanner, token, scanner->token.type, value);
+}
+
+static char *classifyToken(Scanner *scanner, Token *token) {
+    // Keyword
+    TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
+    if (keywordType != 0) {
+        setToken(scanner, token, keywordType, NULL);
+        return NULL;
+    }
+
+    // Integer
+    Result result = isWordInteger(scanner);
+    if (result == Valid) {
+        setToken(scanner, token, TT_L_Int, scanner->word);
+        return NULL;
+    } else if (result == Invalid) {
+        setToken(scanner, token, TT_L_Int, scanner->word);
+        return "Invalid integer literal.";
+    }
+
+    setToken(scanner, token, TT_Identifier, scanner->word);
+    return NULL;
 }
 
 Scanner* scanner_new() {
@@ -228,7 +289,8 @@ Scanner* scanner_new() {
     
     scanner->row = 1;
     scanner->column = 0;
-    setToken(scanner, TT_EndOfFile, NULL);
+    scanner->token.type = TT_EndOfFile;
+    scanner->token.value = NULL;
 
     scanner->next = fgetc(stdin);
     next(scanner);
@@ -244,7 +306,7 @@ void scanner_free(Scanner *scanner) {
     free(scanner);
 }
 
-Token scanner_nextToken(Scanner *scanner) {
+char* scanner_nextToken(Scanner *scanner, Token *token) {
     assert(scanner != NULL);
 
     bool foundToken = false;
@@ -258,8 +320,8 @@ Token scanner_nextToken(Scanner *scanner) {
         }
 
         if (!scanner->reading) {
-            setToken(scanner, TT_EndOfFile, NULL);
-            return scanner->token;
+            setToken(scanner, token, TT_EndOfFile, NULL);
+            return NULL;
         }
 
         // Skip comments
@@ -274,8 +336,8 @@ Token scanner_nextToken(Scanner *scanner) {
 
     // Collect delimiters
     if (IS_DELIMITER(scanner->current)) {
-        collectDelimiter(scanner);
-        return scanner->token;
+        collectDelimiter(scanner, token);
+        return NULL;
     }
 
     // Collect token
@@ -286,14 +348,5 @@ Token scanner_nextToken(Scanner *scanner) {
         next(scanner);
     }
 
-    // Classify token
-    TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
-    if (keywordType != 0) {
-        setToken(scanner, keywordType, NULL);
-        return scanner->token;
-    }
-
-    setToken(scanner, TT_Identifier, scanner->word);
-
-    return scanner->token;
+    return classifyToken(scanner, token);
 }

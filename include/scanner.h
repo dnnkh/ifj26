@@ -24,6 +24,6 @@ typedef struct {
 
 Scanner* scanner_new();
 void scanner_free(Scanner *scanner);
-Token scanner_nextToken(Scanner *scanner);
+char *scanner_nextToken(Scanner *scanner, Token *token);
 
 #endif
