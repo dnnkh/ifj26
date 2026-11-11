@@ -8,6 +8,8 @@ typedef enum {
 
     TT_Identifier,
 
+    TT_Tag,
+
     TT_Colon,
     TT_Dot,
     TT_LeftParenthesis,

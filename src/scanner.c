@@ -263,6 +263,13 @@ static char *classifyToken(Scanner *scanner, Token *token) {
         return "Invalid integer literal.";
     }
 
+    // Tag
+    if (scanner->word->string[0] == '@') {
+        setToken(scanner, token, TT_Tag, scanner->word);
+        return NULL;
+    }
+
+
     setToken(scanner, token, TT_Identifier, scanner->word);
     return NULL;
 }

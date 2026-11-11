@@ -2,13 +2,18 @@
 
 const char *TokenTypeToString[] = {
     [TT_EndOfFile] = "EndOfFile",
+
     [TT_Identifier] = "Identifier",
+
+    [TT_Tag] = "Tag",
+    
     [TT_Colon] = "Colon",
     [TT_Dot] = "Dot",
     [TT_LeftParenthesis] = "LeftParenthesis",
     [TT_RightParenthesis] = "RightParenthesis",
     [TT_ExclamationMark] = "ExclamationMark",
     [TT_Assign] = "Assign",
+
     [TT_OP_Minus] = "OP_Minus",
     [TT_OP_Plus] = "OP_Plus",
     [TT_OP_Lower] = "OP_Lower",
@@ -19,10 +24,12 @@ const char *TokenTypeToString[] = {
     [TT_OP_Backslash] = "OP_Backslash",
     [TT_OP_Equal] = "OP_Equal",
     [TT_OP_NotEqual] = "OP_NotEqual",
+
     [TT_L_Int] = "L_Int",
     [TT_L_Double] = "L_Double",
     [TT_L_String] = "L_String",
     [TT_L_Unit] = "L_Unit",
+
     [TT_K_def] = "K_def",
     [TT_K_do] = "K_do",
     [TT_K_Double] = "K_Double",
