@@ -90,15 +90,31 @@ static void skipComment(Scanner *scanner) {
     }
 }
 
+// Skips digits, returns true if at least one found.
+static bool skipDigits(Scanner *scanner, size_t *i) {
+    bool sawDigit = false;
+
+    while (*i < scanner->word->length && (IS_DIGIT(scanner->word->string[*i]) || scanner->word->string[*i] == '_')) {
+        if (IS_DIGIT(scanner->word->string[*i])) {
+            sawDigit = true;
+        }
+
+        (*i)++;
+    }
+
+    return sawDigit;
+}
+
 static Result isWordInteger(Scanner *scanner) {
     if (!IS_DIGIT(scanner->word->string[0])) {
         return DifferentType;
     }
 
-    for (size_t i = 0; i < scanner->word->length; i++) {
-        if (!(IS_DIGIT(scanner->word->string[i]) || scanner->word->string[i] == '_')) {
-            return DifferentType;
-        }
+    size_t i = 0;
+    skipDigits(scanner, &i);
+
+    if (i != scanner->word->length) {
+        return DifferentType;
     }
 
     if (scanner->word->string[0] != '0') {
@@ -106,7 +122,6 @@ static Result isWordInteger(Scanner *scanner) {
     }
 
     size_t zeroCount = 0;
-    size_t i;
 
     for (i = 0; i < scanner->word->length; i++) {
         if (scanner->word->string[i] == '0') {
@@ -119,6 +134,65 @@ static Result isWordInteger(Scanner *scanner) {
     }
 
     return Valid;
+}
+
+static Result isWordDouble(Scanner *scanner) {
+    size_t i = 0;
+
+    if (IS_DIGIT(scanner->word->string[i])) {
+        skipDigits(scanner, &i);
+    } else if (scanner->word->string[i] != '.') {
+        return DifferentType;
+    }
+
+    // Check fractional segment
+    bool hasDot = false;
+    bool hasFractionDigit = false;
+
+    if (i < scanner->word->length && scanner->word->string[i] == '.') {
+        hasDot = true;
+        i++;
+        hasFractionDigit = skipDigits(scanner, &i);
+    }
+    
+    // Check exponent
+    bool hasExponent = false;
+
+    if (i < scanner->word->length && (scanner->word->string[i] == 'e' || scanner->word->string[i] == 'E')) {
+        hasExponent = true;
+        i++;
+
+        if (i < scanner->word->length && (scanner->word->string[i] == '+' || scanner->word->string[i] == '-')) {
+            i++;
+        }
+
+        if (!skipDigits(scanner, &i)) {
+            return Invalid;
+        }
+    }
+
+    // D/d suffix
+    if (i < scanner->word->length && (scanner->word->string[i] == 'd' || scanner->word->string[i] == 'D')) {
+        i++;
+    }
+
+    // Remaining symbols
+    if (i != scanner->word->length) {
+        return Invalid;
+    }
+
+    // Check valid options
+    if (hasDot) {
+        if (hasFractionDigit) {
+            return Valid;
+        } else {
+            return Invalid;
+        } 
+    } else if (hasExponent) {
+        return Valid;
+    }
+
+    return Invalid;
 }
 
 static void collectDelimiter(Scanner *scanner, Token *token) {
@@ -263,12 +337,21 @@ static char *classifyToken(Scanner *scanner, Token *token) {
         return "Invalid integer literal.";
     }
 
+    // Double
+    result = isWordDouble(scanner);
+    if (result == Valid) {
+        setToken(scanner, token, TT_L_Double, scanner->word);
+        return NULL;
+    } else if (result == Invalid) {
+        setToken(scanner, token, TT_L_Double, scanner->word);
+        return "Invalid double literal.";
+    }
+
     // Tag
     if (scanner->word->string[0] == '@') {
         setToken(scanner, token, TT_Tag, scanner->word);
         return NULL;
     }
-
 
     setToken(scanner, token, TT_Identifier, scanner->word);
     return NULL;
