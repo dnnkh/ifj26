@@ -11,6 +11,8 @@ const char *TokenTypeToString[] = {
     [TT_Dot] = "Dot",
     [TT_LeftParenthesis] = "LeftParenthesis",
     [TT_RightParenthesis] = "RightParenthesis",
+    [TT_Comma] = "Comma",
+    [TT_Semicolon] = "Semicolon",
     [TT_ExclamationMark] = "ExclamationMark",
     [TT_Assign] = "Assign",
 

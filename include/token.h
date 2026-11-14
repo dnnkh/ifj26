@@ -14,6 +14,8 @@ typedef enum {
     TT_Dot,
     TT_LeftParenthesis,
     TT_RightParenthesis,
+    TT_Comma,
+    TT_Semicolon,
     TT_ExclamationMark,
     TT_Assign,
 

@@ -22,7 +22,7 @@ typedef struct {
     Token token;
 } Scanner;
 
-Scanner* scanner_new();
+Scanner *scanner_new(void);
 void scanner_free(Scanner *scanner);
 char *scanner_nextToken(Scanner *scanner, Token *token);
 

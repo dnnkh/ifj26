@@ -7,14 +7,18 @@
 #include "dString.h"
 #include "symtable.h"
 
-#define IS_WHITESPACE(ch) (ch == ' ' || ch == EOF || (ch >= '\t' && ch <= '\r'))
-#define IS_DELIMITER(ch) (IS_WHITESPACE(ch) || (ch >= '(' && ch <= '/') || (ch >= '<' && ch <= '>') || ch == ':' || ch == '"' || ch == '!')
-#define IS_DIGIT(ch) (ch >= '0' && ch <= '9')
+#define IS_DIGIT(ch) ((ch) >= '0' && (ch) <= '9')
+#define IS_UPPER(ch) ((ch) >= 'A' && (ch) <= 'Z')
+#define IS_LOWER(ch) ((ch) >= 'a' && (ch) <= 'z')
+#define IS_LETTER(ch) (IS_UPPER(ch) || IS_LOWER(ch))
+#define IS_IDENTIFIER_START(ch) (IS_LETTER(ch) || (ch) == '_')
+#define IS_IDENTIFIER_CHAR(ch) (IS_IDENTIFIER_START(ch) || IS_DIGIT(ch))
+#define IS_WHITESPACE(ch) ((ch) == ' ' || (ch) == '\t' || (ch) == '\n' || (ch) == '\r' || (ch) == '\v' || (ch) == '\f')
+#define IS_NUMBER_START(current, next) (IS_DIGIT(current) || (current == '.' && IS_DIGIT(next)))
 
 typedef enum {
     Valid,
-    Invalid,
-    DifferentType
+    Invalid
 } Result;
 
 static const char *keywords[] = {
@@ -48,23 +52,28 @@ static bool initKeywordsTable(Scanner *scanner) {
 
 static void setToken(Scanner *scanner, Token *token, TokenType type, String *value) {
     assert(scanner != NULL);
+    assert(token != NULL);
 
     scanner->token.type = type;
+    scanner->token.value = NULL;
 
-    if (value == NULL) {
-        scanner->token.value = NULL;
-    } else {
+    if (value != NULL) {
         scanner->token.value = string_copy(value);
     }
 
     *token = scanner->token;
 }
 
-static void next(Scanner *scanner) {
+static char *errorToken(Scanner *scanner, Token *token, TokenType type, String *value, char *message) {
+    setToken(scanner, token, type, value);
+    return message;
+}
+
+static void advance(Scanner *scanner) {
     assert(scanner != NULL);
 
     scanner->current = scanner->next;
-    scanner->next = fgetc(stdin);
+    scanner->next = (char)fgetc(stdin);
 
     if (scanner->current == EOF) {
         scanner->reading = false;
@@ -79,57 +88,127 @@ static void next(Scanner *scanner) {
     }
 }
 
-static void skipComment(Scanner *scanner) {
+static bool consumeIf(Scanner *scanner, char expected) {
     assert(scanner != NULL);
 
-    next(scanner);
-    next(scanner);
+    if (scanner->current != expected) {
+        return false;
+    }
+
+    advance(scanner);
+    return true;
+}
+
+static void skipLineComment(Scanner *scanner) {
+    assert(scanner != NULL);
+
+    advance(scanner);
+    advance(scanner);
 
     while (scanner->reading && scanner->current != '\n') {
-        next(scanner);
+        advance(scanner);
     }
 }
 
-// Skips digits, returns true if at least one found.
-static bool skipDigits(Scanner *scanner, size_t *i) {
-    bool sawDigit = false;
+static char *skipBlockComment(Scanner *scanner) {
+    assert(scanner != NULL);
 
-    while (*i < scanner->word->length && (IS_DIGIT(scanner->word->string[*i]) || scanner->word->string[*i] == '_')) {
-        if (IS_DIGIT(scanner->word->string[*i])) {
-            sawDigit = true;
+    advance(scanner);
+    advance(scanner);
+
+    size_t depth = 1;
+
+    // Move past whitespace and comments until a token is found
+    while (scanner->reading) {
+        if (scanner->current == '/' && scanner->next == '*') {
+            depth++;
+            advance(scanner);
+            advance(scanner);
+        } else if (scanner->current == '*' && scanner->next == '/') {
+            depth--;
+            advance(scanner);
+            advance(scanner);
+
+            if (depth == 0) {
+                return NULL;
+            }
+        } else {
+            advance(scanner);
         }
-
-        (*i)++;
     }
 
-    return sawDigit;
+    return "Unterminated block comment.";
+}
+
+static char *skipWhitespace(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+
+    while (scanner->reading) {
+        if (IS_WHITESPACE(scanner->current)) {
+            advance(scanner);
+            continue;
+        }
+
+        if (scanner->current == '/' && scanner->next == '/') {
+            skipLineComment(scanner);
+            continue;
+        }
+
+        if (scanner->current == '/' && scanner->next == '*') {
+            size_t row = scanner->row;
+            size_t column = scanner->column;
+            char *error = skipBlockComment(scanner);
+
+            if (error != NULL) {
+                scanner->token.row = row;
+                scanner->token.column = column;
+                return errorToken(scanner, token, TT_EndOfFile, NULL, error);
+            }
+
+            continue;
+        }
+
+        break;
+    }
+
+    return NULL;
+}
+
+static bool skipDigits(const String *word, size_t *i) {
+    assert(word != NULL);
+    assert(i != NULL);
+
+    if (*i >= word->length || !IS_DIGIT(word->string[*i])) {
+        return false;
+    }
+
+    for (; *i < word->length; (*i)++) {
+        if (IS_DIGIT(word->string[*i])) {
+            continue;
+        }
+
+        if (word->string[*i] == '_' &&
+            *i + 1 < word->length &&
+            IS_DIGIT(word->string[*i + 1])) {
+            continue;
+        }
+
+        break;
+    }
+
+    return true;
 }
 
 static Result isWordInteger(Scanner *scanner) {
-    if (!IS_DIGIT(scanner->word->string[0])) {
-        return DifferentType;
-    }
+    assert(scanner != NULL);
 
     size_t i = 0;
-    skipDigits(scanner, &i);
 
-    if (i != scanner->word->length) {
-        return DifferentType;
+    if (!skipDigits(scanner->word, &i) || i != scanner->word->length) {
+        return Invalid;
     }
 
-    if (scanner->word->string[0] != '0') {
-        return Valid;
-    }
-
-    size_t zeroCount = 0;
-
-    for (i = 0; i < scanner->word->length; i++) {
-        if (scanner->word->string[i] == '0') {
-            zeroCount++;
-        }
-    }
-
-    if (scanner->word->string[i] != '0' && zeroCount > 1) {
+    if (scanner->word->length > 1 && scanner->word->string[0] == '0') {
         return Invalid;
     }
 
@@ -137,234 +216,352 @@ static Result isWordInteger(Scanner *scanner) {
 }
 
 static Result isWordDouble(Scanner *scanner) {
-    size_t i = 0;
+    assert(scanner != NULL);
 
-    if (IS_DIGIT(scanner->word->string[i])) {
-        skipDigits(scanner, &i);
-    } else if (scanner->word->string[i] != '.') {
-        return DifferentType;
-    }
+    const String *word = scanner->word;
 
-    // Check fractional segment
-    bool hasDot = false;
-    bool hasFractionDigit = false;
-
-    if (i < scanner->word->length && scanner->word->string[i] == '.') {
-        hasDot = true;
-        i++;
-        hasFractionDigit = skipDigits(scanner, &i);
-    }
-    
-    // Check exponent
-    bool hasExponent = false;
-
-    if (i < scanner->word->length && (scanner->word->string[i] == 'e' || scanner->word->string[i] == 'E')) {
-        hasExponent = true;
-        i++;
-
-        if (i < scanner->word->length && (scanner->word->string[i] == '+' || scanner->word->string[i] == '-')) {
-            i++;
-        }
-
-        if (!skipDigits(scanner, &i)) {
-            return Invalid;
-        }
-    }
-
-    // D/d suffix
-    if (i < scanner->word->length && (scanner->word->string[i] == 'd' || scanner->word->string[i] == 'D')) {
-        i++;
-    }
-
-    // Remaining symbols
-    if (i != scanner->word->length) {
+    if (word->length == 0) {
         return Invalid;
     }
 
-    // Check valid options
-    if (hasDot) {
-        if (hasFractionDigit) {
-            return Valid;
-        } else {
-            return Invalid;
-        } 
-    } else if (hasExponent) {
-        return Valid;
+    size_t i = 0;
+
+    if (IS_DIGIT(word->string[i])) {
+        skipDigits(word, &i);
+    } else if (word->string[i] != '.') {
+        return Invalid;
     }
 
-    return Invalid;
+    // Collect fractional part
+    bool hasDot = false;
+    bool hasFractionDigit = false;
+
+    if (i < word->length && word->string[i] == '.') {
+        hasDot = true;
+        i++;
+        hasFractionDigit = skipDigits(word, &i);
+    }
+
+    // Collect exponent
+    bool hasExponent = false;
+
+    if (i < word->length && (word->string[i] == 'e' || word->string[i] == 'E')) {
+        i++;
+
+        if (i < word->length && (word->string[i] == '+' || word->string[i] == '-')) {
+            i++;
+        }
+
+        if (!skipDigits(word, &i)) {
+            return Invalid;
+        }
+
+        hasExponent = true;
+    }
+
+    if (i < word->length && (word->string[i] == 'd' || word->string[i] == 'D')) {
+        i++;
+    }
+
+    if (i != word->length) {
+        return Invalid;
+    }
+
+    if (hasDot) {
+        return hasFractionDigit ? Valid : Invalid;
+    }
+
+    return hasExponent ? Valid : Invalid;
 }
 
-static void collectDelimiter(Scanner *scanner, Token *token) {
+static void collectNumberWord(Scanner *scanner) {
     assert(scanner != NULL);
 
-    scanner->token.row = scanner->row;
-    scanner->token.column = scanner->column;
+    string_clear(scanner->word);
 
-    String *value = NULL;
+    while (scanner->reading) {
+        char current = scanner->current;
+        size_t length = scanner->word->length;
+        char last = length > 0 ? scanner->word->string[length - 1] : '\0';
 
-    switch (scanner->current) {
-        case ':':
-            scanner->token.type = TT_Colon;
-            next(scanner);
-            break;
+        if (IS_DIGIT(current) || current == '_' || IS_LETTER(current)) {
+            string_appendChar(scanner->word, current);
+            advance(scanner);
+            continue;
+        }
 
-        case '.':
-            scanner->token.type = TT_Dot;
-            next(scanner);
-            break;
+        if (current == '.' && IS_DIGIT(scanner->next)) {
+            string_appendChar(scanner->word, current);
+            advance(scanner);
+            continue;
+        }
 
-        case '(':
-            scanner->token.type = TT_LeftParenthesis;
-            next(scanner);
-            break;
+        if ((current == '+' || current == '-') && (last == 'e' || last == 'E')) {
+            string_appendChar(scanner->word, current);
+            advance(scanner);
+            continue;
+        }
 
-        case ')':
-            scanner->token.type = TT_RightParenthesis;
-            next(scanner);
-            break;
-
-        case '!':
-            scanner->token.type = TT_ExclamationMark;
-            next(scanner);
-            if (scanner->current == '=') {
-                scanner->token.type = TT_OP_NotEqual;
-                next(scanner);
-            }
-            break;
-
-        case '=':
-            scanner->token.type = TT_Assign;
-            next(scanner);
-            if (scanner->current == '=') {
-                scanner->token.type = TT_OP_Equal;
-                next(scanner);
-            }
-            break;
-
-        case '+':
-            scanner->token.type = TT_OP_Plus;
-            next(scanner);
-            break;
-
-        case '-':
-            scanner->token.type = TT_OP_Minus;
-            next(scanner);
-            break;
-
-        case '<':
-            scanner->token.type = TT_OP_Lower;
-            next(scanner);
-            if (scanner->current == '=') {
-                scanner->token.type = TT_OP_LowerEqual;
-                next(scanner);
-            }
-            break;
-
-        case '>':
-            scanner->token.type = TT_OP_Greater;
-            next(scanner);
-            if (scanner->current == '=') {
-                scanner->token.type = TT_OP_GreaterEqual;
-                next(scanner);
-            }
-            break;
-
-        case '*':
-            scanner->token.type = TT_OP_Star;
-            next(scanner);
-            break;
-
-        case '/':
-            scanner->token.type = TT_OP_Backslash;
-            next(scanner);
-            break;
-
-        case '"':
-            scanner->token.type = TT_L_String;
-            
-            string_clear(scanner->word);
-            string_appendChar(scanner->word, (char)scanner->current);
-            next(scanner);
-
-            while (scanner->reading && scanner->current != '"') {
-                string_appendChar(scanner->word, (char)scanner->current);
-
-                // Collect escape sequences
-                if (scanner->current == '\\') {
-                    next(scanner);
-                    if (!scanner->reading) {
-                        break;
-                    }
-                    string_appendChar(scanner->word, (char)scanner->current);
-                }
-
-                next(scanner);
-            }
-
-            if (scanner->reading && scanner->current == '"') {
-                string_appendChar(scanner->word, (char)scanner->current);
-                next(scanner);
-            }
-
-            value = scanner->word;
-            break;
-
-        default:
-            scanner->token.type = TT_Identifier;
-            next(scanner);
-            break;
+        break;
     }
-
-    setToken(scanner, token, scanner->token.type, value);
 }
 
-static char *classifyToken(Scanner *scanner, Token *token) {
-    // Keyword
+static char *classifyNumber(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    if (isWordInteger(scanner) == Valid) {
+        setToken(scanner, token, TT_L_Int, scanner->word);
+        return NULL;
+    }
+
+    if (isWordDouble(scanner) == Valid) {
+        setToken(scanner, token, TT_L_Double, scanner->word);
+        return NULL;
+    }
+
+    return errorToken(scanner, token, TT_L_Int, scanner->word, "Invalid number literal.");
+}
+
+static char *collectIdentifier(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    string_clear(scanner->word);
+
+    while (scanner->reading && IS_IDENTIFIER_CHAR(scanner->current)) {
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+    }
+
+    if (scanner->word->length == 1 && scanner->word->string[0] == '_') {
+        return errorToken(scanner, token, TT_Identifier, scanner->word, "Invalid identifier.");
+    }
+
     TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
     if (keywordType != 0) {
         setToken(scanner, token, keywordType, NULL);
-        return NULL;
+    } else {
+        setToken(scanner, token, TT_Identifier, scanner->word);
     }
 
-    // Integer
-    Result result = isWordInteger(scanner);
-    if (result == Valid) {
-        setToken(scanner, token, TT_L_Int, scanner->word);
-        return NULL;
-    } else if (result == Invalid) {
-        setToken(scanner, token, TT_L_Int, scanner->word);
-        return "Invalid integer literal.";
-    }
-
-    // Double
-    result = isWordDouble(scanner);
-    if (result == Valid) {
-        setToken(scanner, token, TT_L_Double, scanner->word);
-        return NULL;
-    } else if (result == Invalid) {
-        setToken(scanner, token, TT_L_Double, scanner->word);
-        return "Invalid double literal.";
-    }
-
-    // Tag
-    if (scanner->word->string[0] == '@') {
-        setToken(scanner, token, TT_Tag, scanner->word);
-        return NULL;
-    }
-
-    setToken(scanner, token, TT_Identifier, scanner->word);
     return NULL;
 }
 
-Scanner* scanner_new() {
-    Scanner *scanner = malloc(sizeof(Scanner));
+static char *collectTag(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    string_clear(scanner->word);
+    string_appendChar(scanner->word, scanner->current);
+    advance(scanner);
+
+    if (!scanner->reading || !IS_IDENTIFIER_START(scanner->current)) {
+        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.");
+    }
+
+    while (scanner->reading && IS_IDENTIFIER_CHAR(scanner->current)) {
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+    }
+
+    if (scanner->word->length == 2 && scanner->word->string[1] == '_') {
+        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.");
+    }
+
+    setToken(scanner, token, TT_Tag, scanner->word);
+    return NULL;
+}
+
+static char *collectSingleLineString(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    while (scanner->reading) {
+        if (scanner->current == '"') {
+            string_appendChar(scanner->word, scanner->current);
+            advance(scanner);
+            setToken(scanner, token, TT_L_String, scanner->word);
+            return NULL;
+        }
+
+        if (scanner->current == '\n') {
+            return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+        }
+
+        // Escape sequence
+        if (scanner->current == '\\') {
+            string_appendChar(scanner->word, scanner->current);
+            advance(scanner);
+
+            if (!scanner->reading) {
+                return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+            }
+
+            if (scanner->current == '\\' || scanner->current == '"' || scanner->current == 'n' || scanner->current == 'r' || scanner->current == 't') {
+                string_appendChar(scanner->word, scanner->current);
+                advance(scanner);
+                continue;
+            } else {
+                string_appendChar(scanner->word, scanner->current);
+                advance(scanner);
+                return errorToken(scanner, token, TT_L_String, scanner->word, "Invalid escape sequence.");
+            }
+        }
+
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+    }
+
+    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+}
+
+static char *collectMultilineString(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    while (scanner->reading) {
+        if (scanner->current == '"' && scanner->next == '"') {
+            string_appendChar(scanner->word, scanner->current);
+            advance(scanner);
+
+            if (scanner->current == '"' && scanner->next == '"') {
+                string_appendChar(scanner->word, scanner->current);
+                advance(scanner);
+                string_appendChar(scanner->word, scanner->current);
+                advance(scanner);
+                setToken(scanner, token, TT_L_String, scanner->word);
+                return NULL;
+            }
+
+            string_appendChar(scanner->word, scanner->current);
+            advance(scanner);
+            continue;
+        }
+
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+    }
+
+    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+}
+
+static char *collectString(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+    assert(scanner->current == '"');
+
+    string_clear(scanner->word);
+    string_appendChar(scanner->word, scanner->current);
+    advance(scanner);
+
+    if (scanner->reading && scanner->current == '"' && scanner->next == '"') {
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+        string_appendChar(scanner->word, scanner->current);
+        advance(scanner);
+        return collectMultilineString(scanner, token);
+    }
+
+    return collectSingleLineString(scanner, token);
+}
+
+static char *collectDelimiter(Scanner *scanner, Token *token) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+
+    TokenType type;
+
+    switch (scanner->current) {
+        case ':':
+            type = TT_Colon;
+            advance(scanner);
+            break;
+
+        case '.':
+            type = TT_Dot;
+            advance(scanner);
+            break;
+
+        case '(':
+            advance(scanner);
+            type = consumeIf(scanner, ')') ? TT_L_Unit : TT_LeftParenthesis;
+            break;
+
+        case ')':
+            type = TT_RightParenthesis;
+            advance(scanner);
+            break;
+
+        case ',':
+            type = TT_Comma;
+            advance(scanner);
+            break;
+
+        case ';':
+            type = TT_Semicolon;
+            advance(scanner);
+            break;
+
+        case '!':
+            advance(scanner);
+            type = consumeIf(scanner, '=') ? TT_OP_NotEqual : TT_ExclamationMark;
+            break;
+
+        case '=':
+            advance(scanner);
+            type = consumeIf(scanner, '=') ? TT_OP_Equal : TT_Assign;
+            break;
+
+        case '+':
+            type = TT_OP_Plus;
+            advance(scanner);
+            break;
+
+        case '-':
+            type = TT_OP_Minus;
+            advance(scanner);
+            break;
+
+        case '<':
+            advance(scanner);
+            type = consumeIf(scanner, '=') ? TT_OP_LowerEqual : TT_OP_Lower;
+            break;
+
+        case '>':
+            advance(scanner);
+            type = consumeIf(scanner, '=') ? TT_OP_GreaterEqual : TT_OP_Greater;
+            break;
+
+        case '*':
+            type = TT_OP_Star;
+            advance(scanner);
+            break;
+
+        case '/':
+            type = TT_OP_Backslash;
+            advance(scanner);
+            break;
+
+        default:
+            advance(scanner);
+            return errorToken(scanner, token, TT_EndOfFile, NULL, "Unknown character.");
+    }
+
+    setToken(scanner, token, type, NULL);
+    return NULL;
+}
+
+Scanner *scanner_new(void) {
+    Scanner *scanner = calloc(1, sizeof(Scanner));
     if (!scanner) {
         return NULL;
     }
 
     scanner->reading = true;
-    
+    scanner->row = 1;
+    scanner->column = 0;
+
     scanner->word = string_new(16);
     if (!scanner->word) {
         free(scanner);
@@ -376,14 +573,13 @@ Scanner* scanner_new() {
         free(scanner);
         return NULL;
     }
-    
-    scanner->row = 1;
-    scanner->column = 0;
-    scanner->token.type = TT_EndOfFile;
-    scanner->token.value = NULL;
 
-    scanner->next = fgetc(stdin);
-    next(scanner);
+    scanner->token.type = TT_EndOfFile;
+    scanner->token.row = 1;
+    scanner->token.column = 0;
+
+    scanner->next = (char)fgetc(stdin);
+    advance(scanner);
 
     return scanner;
 }
@@ -396,47 +592,39 @@ void scanner_free(Scanner *scanner) {
     free(scanner);
 }
 
-char* scanner_nextToken(Scanner *scanner, Token *token) {
+char *scanner_nextToken(Scanner *scanner, Token *token) {
     assert(scanner != NULL);
+    assert(token != NULL);
 
-    bool foundToken = false;
-
-    while (!foundToken) {
-        foundToken = true;
-
-        // Skip whitespace
-        while (scanner->reading && IS_WHITESPACE(scanner->current)) {
-            next(scanner);
-        }
-
-        if (!scanner->reading) {
-            setToken(scanner, token, TT_EndOfFile, NULL);
-            return NULL;
-        }
-
-        // Skip comments
-        if (scanner->current == '/' && scanner->next == '/') {
-            skipComment(scanner);
-            foundToken = false;
-        }
+    char *error = skipWhitespace(scanner, token);
+    if (error != NULL) {
+        return error;
     }
 
     scanner->token.row = scanner->row;
     scanner->token.column = scanner->column;
 
-    // Collect delimiters
-    if (IS_DELIMITER(scanner->current)) {
-        collectDelimiter(scanner, token);
+    if (!scanner->reading) {
+        setToken(scanner, token, TT_EndOfFile, NULL);
         return NULL;
     }
 
-    // Collect token
-    string_clear(scanner->word);
-
-    while (scanner->reading && !IS_DELIMITER(scanner->current)) {
-        string_appendChar(scanner->word, (char)scanner->current);
-        next(scanner);
+    if (IS_NUMBER_START(scanner->current, scanner->next)) {
+        collectNumberWord(scanner);
+        return classifyNumber(scanner, token);
     }
 
-    return classifyToken(scanner, token);
+    if (IS_IDENTIFIER_START(scanner->current)) {
+        return collectIdentifier(scanner, token);
+    }
+
+    if (scanner->current == '@') {
+        return collectTag(scanner, token);
+    }
+
+    if (scanner->current == '"') {
+        return collectString(scanner, token);
+    }
+
+    return collectDelimiter(scanner, token);
 }
