@@ -2,8 +2,10 @@
 
 #include <assert.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "dArray.h"
 #include "dString.h"
 #include "symtable.h"
 
@@ -13,7 +15,7 @@
 #define IS_LETTER(ch) (IS_UPPER(ch) || IS_LOWER(ch))
 #define IS_IDENTIFIER_START(ch) (IS_LETTER(ch) || (ch) == '_')
 #define IS_IDENTIFIER_CHAR(ch) (IS_IDENTIFIER_START(ch) || IS_DIGIT(ch))
-#define IS_WHITESPACE(ch) ((ch) == ' ' || (ch) == '\t' || (ch) == '\n' || (ch) == '\r' || (ch) == '\v' || (ch) == '\f')
+#define IS_INLINE_WHITESPACE(ch) ((ch) == ' ' || (ch) == '\t' || (ch) == '\r' || (ch) == '\v' || (ch) == '\f')
 #define IS_NUMBER_START(current, next) (IS_DIGIT(current) || (current == '.' && IS_DIGIT(next)))
 
 typedef enum {
@@ -50,12 +52,17 @@ static bool initKeywordsTable(Scanner *scanner) {
     return true;
 }
 
-static void setToken(Scanner *scanner, Token *token, TokenType type, String *value) {
+static void setToken(Scanner *scanner, Token *token, TokenType type, String *value, bool setCurrentPosition) {
     assert(scanner != NULL);
     assert(token != NULL);
 
     scanner->token.type = type;
     scanner->token.value = NULL;
+
+    if (setCurrentPosition) {
+        scanner->token.row = scanner->row;
+        scanner->token.column = scanner->column;
+    }
 
     if (value != NULL) {
         scanner->token.value = string_copy(value);
@@ -64,8 +71,8 @@ static void setToken(Scanner *scanner, Token *token, TokenType type, String *val
     *token = scanner->token;
 }
 
-static char *errorToken(Scanner *scanner, Token *token, TokenType type, String *value, char *message) {
-    setToken(scanner, token, type, value);
+static char *errorToken(Scanner *scanner, Token *token, TokenType type, String *value, char *message, bool setCurrentPosition) {
+    setToken(scanner, token, type, value, setCurrentPosition);
     return message;
 }
 
@@ -110,15 +117,17 @@ static void skipLineComment(Scanner *scanner) {
     }
 }
 
-static char *skipBlockComment(Scanner *scanner) {
+static char *skipBlockComment(Scanner *scanner, bool *hadNewline) {
     assert(scanner != NULL);
+    assert(hadNewline != NULL);
 
     advance(scanner);
     advance(scanner);
 
     size_t depth = 1;
+    *hadNewline = false;
 
-    // Move past whitespace and comments until a token is found
+    // Track whether the comment spans multiple lines.
     while (scanner->reading) {
         if (scanner->current == '/' && scanner->next == '*') {
             depth++;
@@ -133,6 +142,10 @@ static char *skipBlockComment(Scanner *scanner) {
                 return NULL;
             }
         } else {
+            if (scanner->current == '\n') {
+                *hadNewline = true;
+            }
+
             advance(scanner);
         }
     }
@@ -142,27 +155,42 @@ static char *skipBlockComment(Scanner *scanner) {
 
 static char *skipWhitespace(Scanner *scanner, Token *token) {
     assert(scanner != NULL);
+    assert(token != NULL);
 
     while (scanner->reading) {
-        if (IS_WHITESPACE(scanner->current)) {
+        if (IS_INLINE_WHITESPACE(scanner->current)) {
             advance(scanner);
             continue;
         }
 
         if (scanner->current == '/' && scanner->next == '/') {
             skipLineComment(scanner);
-            continue;
+            return NULL;
         }
 
         if (scanner->current == '/' && scanner->next == '*') {
             size_t row = scanner->row;
             size_t column = scanner->column;
-            char *error = skipBlockComment(scanner);
+            bool hadNewline = false;
+            char *error = skipBlockComment(scanner, &hadNewline);
 
             if (error != NULL) {
                 scanner->token.row = row;
                 scanner->token.column = column;
-                return errorToken(scanner, token, TT_EndOfFile, NULL, error);
+                return errorToken(scanner, token, TT_EndOfFile, NULL, error, false);
+            }
+
+            // A multiline comment acts as a line end.
+            if (hadNewline) {
+                while (scanner->reading && IS_INLINE_WHITESPACE(scanner->current)) {
+                    advance(scanner);
+                }
+
+                if (scanner->reading && scanner->current != '\n') {
+                    return errorToken(scanner, token, TT_EndOfFile, NULL, "Unexpected token after block comment.", true);
+                }
+
+                return NULL;
             }
 
             continue;
@@ -172,6 +200,209 @@ static char *skipWhitespace(Scanner *scanner, Token *token) {
     }
 
     return NULL;
+}
+
+static char *processLineStart(Scanner *scanner, Token *token, bool *producedToken) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+    assert(producedToken != NULL);
+
+    size_t lineIndent = 0;
+    bool lineIndentTab = false;
+
+    *producedToken = false;
+
+    // Skip blank lines and measure the indentation
+    while (true) {
+        lineIndent = 0;
+        lineIndentTab = false;
+
+        while (scanner->reading && (scanner->current == ' ' || scanner->current == '\t')) {
+            if (scanner->current == '\t') {
+                lineIndentTab = true;
+            } else {
+                lineIndent++;
+            }
+
+            advance(scanner);
+        }
+
+        char *error = skipWhitespace(scanner, token);
+        if (error) {
+            return error;
+        }
+
+        if (!scanner->reading) {
+            return NULL;
+        }
+
+        if (scanner->current == '\n') {
+            advance(scanner);
+            continue;
+        }
+
+        break;
+    }
+
+    // Tabs are invalid on lines that contain code
+    if (lineIndentTab) {
+        return errorToken(scanner, token, TT_EndOfFile, NULL, "Tab indentation is not allowed.", true);
+    }
+
+    // Find first token on line
+    if (!scanner->lineHasToken) {
+        size_t top = (size_t)(uintptr_t)array_get(scanner->indentStack, array_length(scanner->indentStack) - 1);
+
+        // A deeper line starts a new block.
+        if (lineIndent > top) {
+            if (!array_append(scanner->indentStack, (void *)(uintptr_t)lineIndent)) {
+                return errorToken(scanner, token, TT_EndOfFile, NULL, "Out of memory.", true);
+            }
+
+            scanner->lineHasToken = true;
+
+            setToken(scanner, token, TT_Indent, NULL, true);
+            *producedToken = true;
+            return NULL;
+        }
+
+        // A shallower line closes one or more blocks.
+        if (lineIndent < top) {
+            size_t count = array_length(scanner->indentStack);
+
+            while (count > 1 &&
+                   (size_t)(uintptr_t)array_get(scanner->indentStack, count - 1) > lineIndent) {
+                count--;
+            }
+
+            if ((size_t)(uintptr_t)array_get(scanner->indentStack, count - 1) != lineIndent) {
+                return errorToken(scanner, token, TT_EndOfFile, NULL, "Invalid indentation.", true);
+            }
+
+            scanner->remainingUnIndents = array_length(scanner->indentStack) - count;
+
+            while (array_length(scanner->indentStack) > count) {
+                array_pop(scanner->indentStack);
+            }
+            
+            setToken(scanner, token, TT_UnIndent, NULL, true);
+            *producedToken = true;
+            
+            scanner->lineHasToken = true;
+            scanner->remainingUnIndents--;
+
+            return NULL;
+        }
+
+        scanner->lineHasToken = true;
+        return NULL;
+    }
+
+    // Continuation lines inside parentheses must be indented deeper
+    size_t top = (size_t)(uintptr_t)array_get(scanner->indentStack, array_length(scanner->indentStack) - 1);
+    if (scanner->bracketDepth > 0 && lineIndent <= top) {
+        return errorToken(scanner, token, TT_EndOfFile, NULL, "Invalid indentation.", true);
+    }
+
+    return NULL;
+}
+
+static char *processIndentation(Scanner *scanner, Token *token, bool *producedToken) {
+    assert(scanner != NULL);
+    assert(token != NULL);
+    assert(producedToken != NULL);
+
+    *producedToken = false;
+
+    while (true) {
+        // Return pending UnIndents
+        if (scanner->remainingUnIndents > 0) {
+            setToken(scanner, token, TT_UnIndent, NULL, true);
+            *producedToken = true;
+
+            scanner->remainingUnIndents--;
+            
+            return NULL;
+        }
+
+        // New line found previously, process indentation and find first token
+        if (!scanner->lineHasToken) {
+            char *error = processLineStart(scanner, token, producedToken);
+
+            if (error != NULL) {
+                return error;
+            }
+
+            if (*producedToken) {
+                return NULL;
+            }
+        }
+
+        char *error = skipWhitespace(scanner, token);
+        if (error) {
+            return error;
+        }
+
+        // EOF
+        if (!scanner->reading) {
+            // Reached EOF, output NewLine
+            if (scanner->lineHasToken && scanner->bracketDepth == 0) {
+                scanner->lineHasToken = false;
+
+                setToken(scanner, token, TT_Newline, NULL, true);
+                *producedToken = true;
+
+                return NULL;
+            }
+
+            // After EOF, output all remaining UnIndents
+            if (array_length(scanner->indentStack) > 1) {
+                scanner->remainingUnIndents = array_length(scanner->indentStack) - 1;
+
+                while (array_length(scanner->indentStack) > 1) {
+                    array_pop(scanner->indentStack);
+                }
+
+                setToken(scanner, token, TT_UnIndent, NULL, true);
+                *producedToken = true;
+                
+                scanner->remainingUnIndents--;
+
+                return NULL;
+            }
+
+            return NULL;
+        }
+
+        // New line found
+        if (scanner->current == '\n') {
+            // Check if newline is not in an expression, produce token
+            if (scanner->bracketDepth <= 0 && scanner->lineHasToken) {
+                scanner->lineHasToken = false;
+
+                setToken(scanner, token, TT_Newline, NULL, true);
+                *producedToken = true;
+
+                advance(scanner);
+
+                return NULL;
+            }
+
+            advance(scanner);
+
+            // Check the indentation of the next line
+            if (scanner->bracketDepth > 0) {
+                error = processLineStart(scanner, token, producedToken);
+                if (error || *producedToken) {
+                    return error;
+                }
+            }
+
+            continue;
+        }
+
+        return NULL;
+    }
 }
 
 static bool skipDigits(const String *word, size_t *i) {
@@ -311,16 +542,16 @@ static char *classifyNumber(Scanner *scanner, Token *token) {
     assert(token != NULL);
 
     if (isWordInteger(scanner) == Valid) {
-        setToken(scanner, token, TT_L_Int, scanner->word);
+        setToken(scanner, token, TT_L_Int, scanner->word, false);
         return NULL;
     }
 
     if (isWordDouble(scanner) == Valid) {
-        setToken(scanner, token, TT_L_Double, scanner->word);
+        setToken(scanner, token, TT_L_Double, scanner->word, false);
         return NULL;
     }
 
-    return errorToken(scanner, token, TT_L_Int, scanner->word, "Invalid number literal.");
+    return errorToken(scanner, token, TT_L_Int, scanner->word, "Invalid number literal.", false);
 }
 
 static char *collectIdentifier(Scanner *scanner, Token *token) {
@@ -335,14 +566,14 @@ static char *collectIdentifier(Scanner *scanner, Token *token) {
     }
 
     if (scanner->word->length == 1 && scanner->word->string[0] == '_') {
-        return errorToken(scanner, token, TT_Identifier, scanner->word, "Invalid identifier.");
+        return errorToken(scanner, token, TT_Identifier, scanner->word, "Invalid identifier.", false);
     }
 
     TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
     if (keywordType != 0) {
-        setToken(scanner, token, keywordType, NULL);
+        setToken(scanner, token, keywordType, NULL, false);
     } else {
-        setToken(scanner, token, TT_Identifier, scanner->word);
+        setToken(scanner, token, TT_Identifier, scanner->word, false);
     }
 
     return NULL;
@@ -357,7 +588,7 @@ static char *collectTag(Scanner *scanner, Token *token) {
     advance(scanner);
 
     if (!scanner->reading || !IS_IDENTIFIER_START(scanner->current)) {
-        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.");
+        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.", false);
     }
 
     while (scanner->reading && IS_IDENTIFIER_CHAR(scanner->current)) {
@@ -366,10 +597,10 @@ static char *collectTag(Scanner *scanner, Token *token) {
     }
 
     if (scanner->word->length == 2 && scanner->word->string[1] == '_') {
-        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.");
+        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.", false);
     }
 
-    setToken(scanner, token, TT_Tag, scanner->word);
+    setToken(scanner, token, TT_Tag, scanner->word, false);
     return NULL;
 }
 
@@ -381,12 +612,12 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
         if (scanner->current == '"') {
             string_appendChar(scanner->word, scanner->current);
             advance(scanner);
-            setToken(scanner, token, TT_L_String, scanner->word);
+            setToken(scanner, token, TT_L_String, scanner->word, false);
             return NULL;
         }
 
         if (scanner->current == '\n') {
-            return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+            return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
         }
 
         // Escape sequence
@@ -395,7 +626,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
             advance(scanner);
 
             if (!scanner->reading) {
-                return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+                return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
             }
 
             if (scanner->current == '\\' || scanner->current == '"' || scanner->current == 'n' || scanner->current == 'r' || scanner->current == 't') {
@@ -405,7 +636,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
             } else {
                 string_appendChar(scanner->word, scanner->current);
                 advance(scanner);
-                return errorToken(scanner, token, TT_L_String, scanner->word, "Invalid escape sequence.");
+                return errorToken(scanner, token, TT_L_String, scanner->word, "Invalid escape sequence.", false);
             }
         }
 
@@ -413,7 +644,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
         advance(scanner);
     }
 
-    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
 }
 
 static char *collectMultilineString(Scanner *scanner, Token *token) {
@@ -430,7 +661,8 @@ static char *collectMultilineString(Scanner *scanner, Token *token) {
                 advance(scanner);
                 string_appendChar(scanner->word, scanner->current);
                 advance(scanner);
-                setToken(scanner, token, TT_L_String, scanner->word);
+
+                setToken(scanner, token, TT_L_String, scanner->word, false);
                 return NULL;
             }
 
@@ -443,7 +675,7 @@ static char *collectMultilineString(Scanner *scanner, Token *token) {
         advance(scanner);
     }
 
-    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.");
+    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
 }
 
 static char *collectString(Scanner *scanner, Token *token) {
@@ -485,11 +717,24 @@ static char *collectDelimiter(Scanner *scanner, Token *token) {
 
         case '(':
             advance(scanner);
-            type = consumeIf(scanner, ')') ? TT_L_Unit : TT_LeftParenthesis;
+
+            // () is a unit literal, not a bracket.
+            if (consumeIf(scanner, ')')) {
+                type = TT_L_Unit;
+            } else {
+                scanner->bracketDepth++;
+                type = TT_LeftParenthesis;
+            }
+
             break;
 
         case ')':
             type = TT_RightParenthesis;
+
+            if (scanner->bracketDepth > 0) {
+                scanner->bracketDepth--;
+            }
+
             advance(scanner);
             break;
 
@@ -545,15 +790,15 @@ static char *collectDelimiter(Scanner *scanner, Token *token) {
 
         default:
             advance(scanner);
-            return errorToken(scanner, token, TT_EndOfFile, NULL, "Unknown character.");
+            return errorToken(scanner, token, TT_EndOfFile, NULL, "Unknown character.", false);
     }
 
-    setToken(scanner, token, type, NULL);
+    setToken(scanner, token, type, NULL, false);
     return NULL;
 }
 
-Scanner *scanner_new(void) {
-    Scanner *scanner = calloc(1, sizeof(Scanner));
+Scanner *scanner_new() {
+    Scanner *scanner = malloc(sizeof(Scanner));
     if (!scanner) {
         return NULL;
     }
@@ -562,19 +807,38 @@ Scanner *scanner_new(void) {
     scanner->row = 1;
     scanner->column = 0;
 
+    scanner->lineHasToken = false;
+    scanner->bracketDepth = 0;
+    scanner->remainingUnIndents = 0;
+
+    scanner->indentStack = array_new(3);
+    if (!scanner->indentStack) {
+        free(scanner);
+        return NULL;
+    }
+
+    if (!array_append(scanner->indentStack, (void *)(uintptr_t)0)) {
+        array_free(scanner->indentStack, NULL);
+        free(scanner);
+        return NULL;
+    }
+
     scanner->word = string_new(16);
     if (!scanner->word) {
+        array_free(scanner->indentStack, NULL);
         free(scanner);
         return NULL;
     }
 
     if (!initKeywordsTable(scanner)) {
         string_free(scanner->word);
+        array_free(scanner->indentStack, NULL);
         free(scanner);
         return NULL;
     }
 
     scanner->token.type = TT_EndOfFile;
+    scanner->token.value = NULL;
     scanner->token.row = 1;
     scanner->token.column = 0;
 
@@ -589,6 +853,7 @@ void scanner_free(Scanner *scanner) {
 
     string_free(scanner->word);
     symtable_free(scanner->keywords);
+    array_free(scanner->indentStack, NULL);
     free(scanner);
 }
 
@@ -596,8 +861,9 @@ char *scanner_nextToken(Scanner *scanner, Token *token) {
     assert(scanner != NULL);
     assert(token != NULL);
 
-    char *error = skipWhitespace(scanner, token);
-    if (error != NULL) {
+    bool producedToken = false;
+    char *error = processIndentation(scanner, token, &producedToken);
+    if (error != NULL || producedToken) {
         return error;
     }
 
@@ -605,7 +871,7 @@ char *scanner_nextToken(Scanner *scanner, Token *token) {
     scanner->token.column = scanner->column;
 
     if (!scanner->reading) {
-        setToken(scanner, token, TT_EndOfFile, NULL);
+        setToken(scanner, token, TT_EndOfFile, NULL, false);
         return NULL;
     }
 
