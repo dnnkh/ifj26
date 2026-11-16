@@ -3,6 +3,10 @@
 const char *TokenTypeToString[] = {
     [TT_EndOfFile] = "EndOfFile",
 
+    [TT_Newline] = "Newline",
+    [TT_Indent] = "Indent",
+    [TT_UnIndent] = "Dedent",
+
     [TT_Identifier] = "Identifier",
 
     [TT_Tag] = "Tag",

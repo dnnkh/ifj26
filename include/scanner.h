@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include "dArray.h"
 #include "dString.h"
 #include "token.h"
 #include "symtable.h"
@@ -19,10 +20,16 @@ typedef struct {
     char next;
     String *word;
 
+    bool lineHasToken;
+    int bracketDepth;
+
+    Array *indentStack;
+    size_t remainingUnIndents;
+
     Token token;
 } Scanner;
 
-Scanner *scanner_new(void);
+Scanner *scanner_new();
 void scanner_free(Scanner *scanner);
 char *scanner_nextToken(Scanner *scanner, Token *token);
 

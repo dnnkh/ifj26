@@ -6,6 +6,10 @@
 typedef enum {
     TT_EndOfFile = 1,
 
+    TT_Newline,
+    TT_Indent,
+    TT_UnIndent,
+
     TT_Identifier,
 
     TT_Tag,
