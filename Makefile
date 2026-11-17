@@ -2,9 +2,9 @@ CC      := gcc
 CFLAGS  := -Wall -Wextra -Wpedantic -std=c11 -Iinclude -g
 TARGET  := compiler
 
-SRCS    := $(wildcard src/*.c)
+SRCS    := $(wildcard src/*.c) $(wildcard src/parser/*.c)
 OBJS    := $(patsubst src/%.c,build/%.o,$(SRCS))
-HEADERS := $(wildcard include/*.h)
+HEADERS := $(wildcard include/*.h) $(wildcard src/parser/*.h)
 
 .PHONY: all clean
 
@@ -14,6 +14,7 @@ $(TARGET): $(OBJS)
 	$(CC) $^ -o $@
 
 build/%.o: src/%.c $(HEADERS) | build
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 build:

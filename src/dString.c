@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdbool.h>
 
 #define MIN_CAPACITY 1
 
@@ -82,4 +83,11 @@ String* string_copy(String *string) {
     copy->string[copy->length] = '\0';
 
     return copy;
+}
+
+bool string_compare(String *string, char *cString) {
+    assert(string != NULL);
+    assert(cString != NULL);
+
+    return strcmp(string->string, cString) == 0;
 }

@@ -17,5 +17,6 @@ bool string_appendChar(String *string, char ch);
 void string_clear(String *string);
 // Allocates a copy of string. Returns NULL on failed malloc.
 String* string_copy(String *string);
+bool string_compare(String *string, char *cString);
 
 #endif

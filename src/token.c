@@ -2,6 +2,7 @@
 
 const char *TokenTypeToString[] = {
     [TT_EndOfFile] = "EndOfFile",
+    [TT_Error] = "Error",
 
     [TT_Newline] = "Newline",
     [TT_Indent] = "Indent",

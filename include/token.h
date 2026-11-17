@@ -5,6 +5,7 @@
 
 typedef enum {
     TT_EndOfFile = 1,
+    TT_Error,
 
     TT_Newline,
     TT_Indent,

@@ -177,7 +177,7 @@ static char *skipWhitespace(Scanner *scanner, Token *token) {
             if (error != NULL) {
                 scanner->token.row = row;
                 scanner->token.column = column;
-                return errorToken(scanner, token, TT_EndOfFile, NULL, error, false);
+                return errorToken(scanner, token, TT_Error, NULL, error, false);
             }
 
             // A multiline comment acts as a line end.
@@ -187,7 +187,7 @@ static char *skipWhitespace(Scanner *scanner, Token *token) {
                 }
 
                 if (scanner->reading && scanner->current != '\n') {
-                    return errorToken(scanner, token, TT_EndOfFile, NULL, "Unexpected token after block comment.", true);
+                    return errorToken(scanner, token, TT_Error, NULL, "Unexpected token after block comment.", true);
                 }
 
                 return NULL;
@@ -246,7 +246,7 @@ static char *processLineStart(Scanner *scanner, Token *token, bool *producedToke
 
     // Tabs are invalid on lines that contain code
     if (lineIndentTab) {
-        return errorToken(scanner, token, TT_EndOfFile, NULL, "Tab indentation is not allowed.", true);
+        return errorToken(scanner, token, TT_Error, NULL, "Tab indentation is not allowed.", true);
     }
 
     // Find first token on line
@@ -256,7 +256,7 @@ static char *processLineStart(Scanner *scanner, Token *token, bool *producedToke
         // A deeper line starts a new block.
         if (lineIndent > top) {
             if (!array_append(scanner->indentStack, (void *)(uintptr_t)lineIndent)) {
-                return errorToken(scanner, token, TT_EndOfFile, NULL, "Out of memory.", true);
+                return errorToken(scanner, token, TT_Error, NULL, "Out of memory.", true);
             }
 
             scanner->lineHasToken = true;
@@ -276,7 +276,7 @@ static char *processLineStart(Scanner *scanner, Token *token, bool *producedToke
             }
 
             if ((size_t)(uintptr_t)array_get(scanner->indentStack, count - 1) != lineIndent) {
-                return errorToken(scanner, token, TT_EndOfFile, NULL, "Invalid indentation.", true);
+                return errorToken(scanner, token, TT_Error, NULL, "Invalid indentation.", true);
             }
 
             scanner->remainingUnIndents = array_length(scanner->indentStack) - count;
@@ -301,7 +301,7 @@ static char *processLineStart(Scanner *scanner, Token *token, bool *producedToke
     // Continuation lines inside parentheses must be indented deeper
     size_t top = (size_t)(uintptr_t)array_get(scanner->indentStack, array_length(scanner->indentStack) - 1);
     if (scanner->bracketDepth > 0 && lineIndent <= top) {
-        return errorToken(scanner, token, TT_EndOfFile, NULL, "Invalid indentation.", true);
+        return errorToken(scanner, token, TT_Error, NULL, "Invalid indentation.", true);
     }
 
     return NULL;
@@ -551,7 +551,7 @@ static char *classifyNumber(Scanner *scanner, Token *token) {
         return NULL;
     }
 
-    return errorToken(scanner, token, TT_L_Int, scanner->word, "Invalid number literal.", false);
+    return errorToken(scanner, token, TT_Error, scanner->word, "Invalid number literal.", false);
 }
 
 static char *collectIdentifier(Scanner *scanner, Token *token) {
@@ -566,7 +566,7 @@ static char *collectIdentifier(Scanner *scanner, Token *token) {
     }
 
     if (scanner->word->length == 1 && scanner->word->string[0] == '_') {
-        return errorToken(scanner, token, TT_Identifier, scanner->word, "Invalid identifier.", false);
+        return errorToken(scanner, token, TT_Error, scanner->word, "Invalid identifier.", false);
     }
 
     TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
@@ -588,7 +588,7 @@ static char *collectTag(Scanner *scanner, Token *token) {
     advance(scanner);
 
     if (!scanner->reading || !IS_IDENTIFIER_START(scanner->current)) {
-        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.", false);
+        return errorToken(scanner, token, TT_Error, scanner->word, "Invalid tag.", false);
     }
 
     while (scanner->reading && IS_IDENTIFIER_CHAR(scanner->current)) {
@@ -597,7 +597,7 @@ static char *collectTag(Scanner *scanner, Token *token) {
     }
 
     if (scanner->word->length == 2 && scanner->word->string[1] == '_') {
-        return errorToken(scanner, token, TT_Tag, scanner->word, "Invalid tag.", false);
+        return errorToken(scanner, token, TT_Error, scanner->word, "Invalid tag.", false);
     }
 
     setToken(scanner, token, TT_Tag, scanner->word, false);
@@ -617,7 +617,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
         }
 
         if (scanner->current == '\n') {
-            return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
+            return errorToken(scanner, token, TT_Error, scanner->word, "Unterminated string literal.", false);
         }
 
         // Escape sequence
@@ -626,7 +626,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
             advance(scanner);
 
             if (!scanner->reading) {
-                return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
+                return errorToken(scanner, token, TT_Error, scanner->word, "Unterminated string literal.", false);
             }
 
             if (scanner->current == '\\' || scanner->current == '"' || scanner->current == 'n' || scanner->current == 'r' || scanner->current == 't') {
@@ -636,7 +636,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
             } else {
                 string_appendChar(scanner->word, scanner->current);
                 advance(scanner);
-                return errorToken(scanner, token, TT_L_String, scanner->word, "Invalid escape sequence.", false);
+                return errorToken(scanner, token, TT_Error, scanner->word, "Invalid escape sequence.", false);
             }
         }
 
@@ -644,7 +644,7 @@ static char *collectSingleLineString(Scanner *scanner, Token *token) {
         advance(scanner);
     }
 
-    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
+    return errorToken(scanner, token, TT_Error, scanner->word, "Unterminated string literal.", false);
 }
 
 static char *collectMultilineString(Scanner *scanner, Token *token) {
@@ -675,7 +675,7 @@ static char *collectMultilineString(Scanner *scanner, Token *token) {
         advance(scanner);
     }
 
-    return errorToken(scanner, token, TT_L_String, scanner->word, "Unterminated string literal.", false);
+    return errorToken(scanner, token, TT_Error, scanner->word, "Unterminated string literal.", false);
 }
 
 static char *collectString(Scanner *scanner, Token *token) {
@@ -789,7 +789,7 @@ static char *collectDelimiter(Scanner *scanner, Token *token) {
 
         default:
             advance(scanner);
-            return errorToken(scanner, token, TT_EndOfFile, NULL, "Unknown character.", false);
+            return errorToken(scanner, token, TT_Error, NULL, "Unknown character.", false);
     }
 
     setToken(scanner, token, type, NULL, false);
