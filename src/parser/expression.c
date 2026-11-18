@@ -155,3 +155,121 @@ static bool stack_insert_marker(PrecStack *s)
 
     return true;
 }
+
+/* Redukce výrazu */
+static bool reduce(PrecStack *s)
+{
+    (void)s;
+    return false;
+}
+
+/* Precedenční syntaktická analýza výrazu */
+Node *parseExpression(Parser *parser)
+{
+    PrecStack stack;
+    stack_init(&stack);
+    int depth = 0;
+
+    while (true)
+    {
+        PrecItem *top = &stack.items[stack.top - 1];
+        bool expect_operand = true;
+
+        if (top->type == ITEM_NONTERMINAL) {
+            expect_operand = false;
+        } else if (top->type == ITEM_TERMINAL) {
+            if (top->symbol == PREC_OPERAND || top->symbol == PREC_RPAREN) {
+                expect_operand = false;
+            }
+        }
+
+        PrecItem *a = stack_top_terminal(&stack);
+        if (a == NULL) {
+            return NULL;
+        }
+
+        PrecSymbol b = get_symbol(parser->current, expect_operand);
+
+        if (b == PREC_RPAREN && depth == 0) {
+            b = PREC_END;
+        }
+
+        PrecAction action = prec_table[a->symbol][b];
+
+        switch (action)
+        {
+            case PREC_SHIFT:
+            {
+                if (!stack_insert_marker(&stack)) {
+                    return NULL;
+                }
+
+                PrecItem item = {0};
+                item.type = ITEM_TERMINAL;
+                item.symbol = b;
+                item.token = parser->current;
+                parser->current.value = NULL;
+
+                if (!stack_push(&stack, item)) {
+                    return NULL;
+                }
+
+                if (b == PREC_LPAREN) {
+                    depth++;
+                }
+
+                if (advance(parser)) {
+                    return NULL;
+                }
+
+                break;
+            }
+
+            case PREC_EQUAL:
+            {
+                PrecItem item = {0};
+                item.type = ITEM_TERMINAL;
+                item.symbol = b;
+                item.token = parser->current;
+                parser->current.value = NULL;
+
+                if (!stack_push(&stack, item)) {
+                    return NULL;
+                }
+
+                if (b == PREC_RPAREN) {
+                    depth--;
+                }
+
+                if (advance(parser)) {
+                    return NULL;
+                }
+
+                break;
+            }
+
+            case PREC_REDUCE:
+            {
+                if (!reduce(&stack)) {
+                    return NULL;
+                }
+
+                break;
+            }
+
+            case PREC_OK:
+            {
+                if (stack.top == 2 &&
+                    stack.items[0].symbol == PREC_END &&
+                    stack.items[1].type == ITEM_NONTERMINAL) {
+                    return stack.items[1].node;
+                }
+
+                return NULL;
+            }
+
+            case PREC_ERROR:
+                return NULL;
+        }
+    }
+}
