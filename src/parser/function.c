@@ -1,8 +1,12 @@
 #include "parser_internal.h"
 
+#include <assert.h>
 #include <stdlib.h>
 
 static bool parseType(Parser *parser, DataType *type) {
+    assert(parser != NULL);
+    assert(type != NULL);
+
     switch (parser->current.type) {
         case TT_K_Int:
             *type = Type_Int;
@@ -29,6 +33,8 @@ static bool parseType(Parser *parser, DataType *type) {
 }
 
 static Array *parseParameters(Parser *parser) {
+    assert(parser != NULL);
+
     Array *parameters = array_new(4);
     if (!parameters) {
         reportInternalError(parser, "Out of memory.");
@@ -139,6 +145,8 @@ static Array *parseParameters(Parser *parser) {
 }
 
 Node *parseFunction(Parser *parser, bool isMain) {
+    assert(parser != NULL);
+
     if (advance(parser)) {
         return NULL;
     }

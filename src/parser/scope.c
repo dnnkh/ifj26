@@ -1,8 +1,11 @@
 #include "parser_internal.h"
 
+#include <assert.h>
 #include <stdlib.h>
 
 Node *parseScope(Parser *parser) {
+    assert(parser != NULL);
+
     Node *scope = malloc(sizeof(Node));
     if (!scope) {
         reportInternalError(parser, "Out of memory.");

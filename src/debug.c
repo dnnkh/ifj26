@@ -1,5 +1,6 @@
 #include "debug.h"
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,8 @@ static const char *operatorName(TokenType type) {
 }
 
 static char *makeChildPrefix(char *prefix, bool isLast) {
+    assert(prefix != NULL);
+
     char *suffix = isLast ? "    " : "│   ";
     char *result = malloc(strlen(prefix) + strlen(suffix) + 1);
     if (!result) {
@@ -41,6 +44,9 @@ static char *makeChildPrefix(char *prefix, bool isLast) {
 }
 
 static void printChild(char *name, Node *child, char *prefix, bool isLast) {
+    assert(name != NULL);
+    assert(prefix != NULL);
+
     printf("%s%s%s\n", prefix, isLast ? "└── " : "├── ", name);
 
     if (!child) {
@@ -57,9 +63,8 @@ static void printChild(char *name, Node *child, char *prefix, bool isLast) {
 }
 
 static void printNodeArray(Array *nodes, char *prefix) {
-    if (!nodes) {
-        return;
-    }
+    assert(nodes != NULL);
+    assert(prefix != NULL);
 
     size_t count = array_length(nodes);
     for (size_t i = 0; i < count; i++) {
@@ -68,9 +73,8 @@ static void printNodeArray(Array *nodes, char *prefix) {
 }
 
 static void printParameterArray(Array *parameters, char *prefix) {
-    if (!parameters) {
-        return;
-    }
+    assert(parameters != NULL);
+    assert(prefix != NULL);
 
     size_t count = array_length(parameters);
     for (size_t i = 0; i < count; i++) {
@@ -81,9 +85,8 @@ static void printParameterArray(Array *parameters, char *prefix) {
 }
 
 static void printMatchCaseArray(Array *cases, char *prefix) {
-    if (!cases) {
-        return;
-    }
+    assert(cases != NULL);
+    assert(prefix != NULL);
 
     size_t count = array_length(cases);
     for (size_t i = 0; i < count; i++) {
@@ -121,19 +124,24 @@ static void printMatchCaseArray(Array *cases, char *prefix) {
 }
 
 static void printDataClassFieldArray(Array *fields, char *prefix) {
-    if (!fields) {
-        return;
-    }
+    assert(fields != NULL);
+    assert(prefix != NULL);
 
     size_t count = array_length(fields);
     for (size_t i = 0; i < count; i++) {
         DataClassField *field = array_get(fields, i);
-        printf("%s%sField %s: %s\n", prefix, i + 1 == count ? "└── " : "├── ",
-               field->name ? field->name->string : "?", typeName(field->type));
+        printf("%s%sField %s: %s\n",
+            prefix,
+            i + 1 == count ? "└── " : "├── ",
+            field->name ? field->name->string : "?",
+            typeName(field->type)
+        );
     }
 }
 
 static void printNode(Node *node, char *prefix, bool isLast) {
+    assert(prefix != NULL);
+
     if (!node) {
         printf("%s%s(null)\n", prefix, isLast ? "└── " : "├── ");
         return;
@@ -253,11 +261,15 @@ static void printNode(Node *node, char *prefix, bool isLast) {
 
     switch (node->type) {
         case Scope:
-            printNodeArray(node->scope.statements, next);
+            if (node->scope.statements) {
+                printNodeArray(node->scope.statements, next);
+            }
             break;
 
         case FunctionDeclaration:
-            printParameterArray(node->function.parameters, next);
+            if (node->function.parameters) {
+                printParameterArray(node->function.parameters, next);
+            }
             printNode(node->function.body, next, true);
             break;
 
@@ -293,8 +305,8 @@ static void printNode(Node *node, char *prefix, bool isLast) {
             size_t children = (node->forStatement.from ? 1 : 0) +
                               (node->forStatement.to ? 1 : 0) +
                               (node->forStatement.step ? 1 : 0) +
-                              guardCount +
-                              (node->forStatement.body ? 1 : 0);
+                              (node->forStatement.body ? 1 : 0) +
+                              guardCount;
 
             if (node->forStatement.from) {
                 printChild("From", node->forStatement.from, next, --children == 0);
@@ -321,7 +333,9 @@ static void printNode(Node *node, char *prefix, bool isLast) {
             break;
 
         case FunctionCall:
-            printNodeArray(node->functionCall.arguments, next);
+            if (node->functionCall.arguments) {
+                printNodeArray(node->functionCall.arguments, next);
+            }
             break;
 
         case UnaryOperation:
@@ -343,23 +357,31 @@ static void printNode(Node *node, char *prefix, bool isLast) {
             break;
 
         case ListLiteral:
-            printNodeArray(node->listLiteral.elements, next);
+            if (node->listLiteral.elements) {
+                printNodeArray(node->listLiteral.elements, next);
+            }
             break;
 
         case Lambda:
-            printParameterArray(node->lambda.parameters, next);
+            if (node->lambda.parameters) {
+                printParameterArray(node->lambda.parameters, next);
+            }
             printNode(node->lambda.body, next, true);
             break;
 
         case Match: {
             size_t caseCount = node->match.cases ? array_length(node->match.cases) : 0;
             printChild("Subject", node->match.subject, next, caseCount == 0);
-            printMatchCaseArray(node->match.cases, next);
+            if (node->match.cases) {
+                printMatchCaseArray(node->match.cases, next);
+            }
             break;
         }
 
         case DataClassDeclaration:
-            printDataClassFieldArray(node->dataClass.fields, next);
+            if (node->dataClass.fields) {
+                printDataClassFieldArray(node->dataClass.fields, next);
+            }
             break;
     }
 
@@ -367,6 +389,8 @@ static void printNode(Node *node, char *prefix, bool isLast) {
 }
 
 void debug_printAST(Program *program) {
+    assert(program != NULL);
+
     printf("Program\n");
     printNode(&program->globalScope, "", true);
 }
