@@ -1,6 +1,6 @@
 /**
- * Projekt: IFJ26
- * Autor: xtomsud00 (David Tomšů)
+- Projekt: IFJ26
+- Autor: xtomsud00 (David Tomšů)
  *
  */
 
@@ -64,6 +64,15 @@ static void pushNode(TStack *s, Node *node)
 static Node *currentFunc = NULL;
 static int labelCounter = 0;
 
+static const char *getCurrentFuncPrefix(void)
+{
+    if (currentFunc && currentFunc->function.name && currentFunc->function.name->string)
+    {
+        return currentFunc->function.name->string;
+    }
+    return "global";
+}
+
 static void printEscapedString(const char *raw)
 {
     printf("string@");
@@ -104,15 +113,16 @@ static void cleanNumericLiteral(const char *src, char *dst, size_t dstSize)
 /* Implicitní konverze Int -> Double */
 static void printNumericPromotion(int id)
 {
+    const char *fn = getCurrentFuncPrefix();
     printf("TYPE GF@$t1 GF@$op1\n");
     printf("TYPE GF@$t2 GF@$op2\n");
-    printf("JUMPIFEQ $prom_ok_%d GF@$t1 GF@$t2\n", id);
-    printf("JUMPIFEQ $prom_op1_%d GF@$t1 string@int\n", id);
+    printf("JUMPIFEQ $$%s$prom$%d$ok GF@$t1 GF@$t2\n", fn, id);
+    printf("JUMPIFEQ $$%s$prom$%d$op1 GF@$t1 string@int\n", fn, id);
     printf("INT2FLOAT GF@$op2 GF@$op2\n");
-    printf("JUMP $prom_ok_%d\n", id);
-    printf("LABEL $prom_op1_%d\n", id);
+    printf("JUMP $$%s$prom$%d$ok\n", fn, id);
+    printf("LABEL $$%s$prom$%d$op1\n", fn, id);
     printf("INT2FLOAT GF@$op1 GF@$op1\n");
-    printf("LABEL $prom_ok_%d\n", id);
+    printf("LABEL $$%s$prom$%d$ok\n", fn, id);
 }
 
 static bool isBuiltinFunction(String *name)
@@ -128,71 +138,72 @@ static bool isBuiltinFunction(String *name)
            string_compare(name, "ord") ||
            string_compare(name, "chr");
     /* TODO (ROZŠÍŘENÍ):
-     * - BOOLTHEN: readBoolean
-     * - ALGEBDT:  readIntMaybe, readDoubleMaybe*/
+- - BOOLTHEN: readBoolean
+- - ALGEBDT:  readIntMaybe, readDoubleMaybe*/
 }
 
 static void printBuiltinFunction(Node *callNode)
 {
     String *name = callNode->functionCall.name;
-    int id = ++labelCounter;
+    const char *fn = getCurrentFuncPrefix();
+    int id = labelCounter++;
 
     if (string_compare(name, "print"))
     {
         printf("POPS GF@$op1\n");
         printf("TYPE GF@$t1 GF@$op1\n");
-        printf("JUMPIFEQ $print_unit_%d GF@$t1 string@nil\n", id);
+        printf("JUMPIFEQ $$%s$print$%d$unit GF@$t1 string@nil\n", fn, id);
         printf("WRITE GF@$op1\n");
-        printf("JUMP $print_end_%d\n", id);
-        printf("LABEL $print_unit_%d\n", id);
+        printf("JUMP $$%s$print$%d$end\n", fn, id);
+        printf("LABEL $$%s$print$%d$unit\n", fn, id);
         printf("WRITE string@()\n");
-        printf("LABEL $print_end_%d\n", id);
+        printf("LABEL $$%s$print$%d$end\n", fn, id);
         printf("PUSHS nil@nil\n");
     }
     else if (string_compare(name, "readLine"))
     {
         printf("READ GF@$op1 string\n");
-        printf("JUMPIFNEQ $rl_ok_%d GF@$op1 nil@nil\n", id);
+        printf("JUMPIFNEQ $$%s$rl$%d$ok GF@$op1 nil@nil\n", fn, id);
         printf("MOVE GF@$op1 string@\n");
-        printf("LABEL $rl_ok_%d\n", id);
+        printf("LABEL $$%s$rl$%d$ok\n", fn, id);
         printf("PUSHS GF@$op1\n");
     }
     else if (string_compare(name, "readInt"))
     {
         printf("READ GF@$op1 int\n");
-        printf("JUMPIFNEQ $ri_ok_%d GF@$op1 nil@nil\n", id);
+        printf("JUMPIFNEQ $$%s$ri$%d$ok GF@$op1 nil@nil\n", fn, id);
         printf("MOVE GF@$op1 int@0\n");
-        printf("LABEL $ri_ok_%d\n", id);
+        printf("LABEL $$%s$ri$%d$ok\n", fn, id);
         printf("PUSHS GF@$op1\n");
     }
     else if (string_compare(name, "readDouble"))
     {
         printf("READ GF@$op1 float\n");
-        printf("JUMPIFNEQ $rd_ok_%d GF@$op1 nil@nil\n", id);
+        printf("JUMPIFNEQ $$%s$rd$%d$ok GF@$op1 nil@nil\n", fn, id);
         printf("MOVE GF@$op1 float@0x0p+0\n");
-        printf("LABEL $rd_ok_%d\n", id);
+        printf("LABEL $$%s$rd$%d$ok\n", fn, id);
         printf("PUSHS GF@$op1\n");
     }
     else if (string_compare(name, "toStr"))
     {
         printf("POPS GF@$op1\n");
         printf("TYPE GF@$t1 GF@$op1\n");
-        printf("JUMPIFEQ $tostr_int_%d GF@$t1 string@int\n", id);
-        printf("JUMPIFEQ $tostr_flt_%d GF@$t1 string@float\n", id);
-        printf("JUMPIFEQ $tostr_nil_%d GF@$t1 string@nil\n", id);
+        printf("JUMPIFEQ $$%s$tostr$%d$int GF@$t1 string@int\n", fn, id);
+        printf("JUMPIFEQ $$%s$tostr$%d$flt GF@$t1 string@float\n", fn, id);
+        printf("JUMPIFEQ $$%s$tostr$%d$nil GF@$t1 string@nil\n", fn, id);
         printf("PUSHS GF@$op1\n");
-        printf("JUMP $tostr_end_%d\n", id);
-        printf("LABEL $tostr_int_%d\n", id);
+        printf("JUMP $$%s$tostr$%d$end\n", fn, id);
+        printf("LABEL $$%s$tostr$%d$int\n", fn, id);
         printf("INT2STR GF@$op1 GF@$op1\n");
         printf("PUSHS GF@$op1\n");
-        printf("JUMP $tostr_end_%d\n", id);
-        printf("LABEL $tostr_flt_%d\n", id);
+        printf("JUMP $$%s$tostr$%d$end\n", fn, id);
+        printf("LABEL $$%s$tostr$%d$flt\n", fn, id);
         printf("FLOAT2STR GF@$op1 GF@$op1\n");
         printf("PUSHS GF@$op1\n");
-        printf("JUMP $tostr_end_%d\n", id);
-        printf("LABEL $tostr_nil_%d\n", id);
+        printf("JUMP $$%s$tostr$%d$end\n", fn, id);
+        printf("LABEL $$%s$tostr$%d$nil\n", fn, id);
         printf("PUSHS string@()\n");
-        printf("LABEL $tostr_end_%d\n", id);
+        printf("LABEL $$%s$tostr$%d$end\n", fn, id);
     }
     else if (string_compare(name, "toInt"))
     {
@@ -214,15 +225,15 @@ static void printBuiltinFunction(Node *callNode)
         printf("POPS GF@$op1\n");
         printf("STRLEN GF@$t1 GF@$op1\n");
         printf("LT GF@$t2 GF@$op2 int@0\n");
-        printf("JUMPIFEQ $ord_inv_%d GF@$t2 bool@true\n", id);
+        printf("JUMPIFEQ $$%s$ord$%d$inv GF@$t2 bool@true\n", fn, id);
         printf("LT GF@$t2 GF@$op2 GF@$t1\n");
-        printf("JUMPIFEQ $ord_inv_%d GF@$t2 bool@false\n", id);
+        printf("JUMPIFEQ $$%s$ord$%d$inv GF@$t2 bool@false\n", fn, id);
         printf("STRI2INT GF@$op1 GF@$op1 GF@$op2\n");
         printf("PUSHS GF@$op1\n");
-        printf("JUMP $ord_end_%d\n", id);
-        printf("LABEL $ord_inv_%d\n", id);
+        printf("JUMP $$%s$ord$%d$end\n", fn, id);
+        printf("LABEL $$%s$ord$%d$inv\n", fn, id);
         printf("PUSHS int@-1\n");
-        printf("LABEL $ord_end_%d\n", id);
+        printf("LABEL $$%s$ord$%d$end\n", fn, id);
     }
     else if (string_compare(name, "substr"))
     {
@@ -231,30 +242,30 @@ static void printBuiltinFunction(Node *callNode)
         printf("POPS GF@$op1\n");
         printf("STRLEN GF@$t1 GF@$op1\n");
         printf("LT GF@$t2 GF@$op2 int@0\n");
-        printf("JUMPIFEQ $sub_err_%d GF@$t2 bool@true\n", id);
+        printf("JUMPIFEQ $$%s$sub$%d$err GF@$t2 bool@true\n", fn, id);
         printf("LT GF@$t2 GF@$op3 int@0\n");
-        printf("JUMPIFEQ $sub_err_%d GF@$t2 bool@true\n", id);
+        printf("JUMPIFEQ $$%s$sub$%d$err GF@$t2 bool@true\n", fn, id);
         printf("GT GF@$t2 GF@$op2 GF@$op3\n");
-        printf("JUMPIFEQ $sub_err_%d GF@$t2 bool@true\n", id);
+        printf("JUMPIFEQ $$%s$sub$%d$err GF@$t2 bool@true\n", fn, id);
         printf("LT GF@$t2 GF@$op2 GF@$t1\n");
-        printf("JUMPIFEQ $sub_err_%d GF@$t2 bool@false\n", id);
+        printf("JUMPIFEQ $$%s$sub$%d$err GF@$t2 bool@false\n", fn, id);
         printf("GT GF@$t2 GF@$op3 GF@$t1\n");
-        printf("JUMPIFEQ $sub_err_%d GF@$t2 bool@true\n", id);
+        printf("JUMPIFEQ $$%s$sub$%d$err GF@$t2 bool@true\n", fn, id);
         printf("MOVE GF@$t1 string@\n");
-        printf("LABEL $sub_loop_%d\n", id);
-        printf("JUMPIFEQ $sub_done_%d GF@$op2 GF@$op3\n", id);
+        printf("LABEL $$%s$sub$%d$loop\n", fn, id);
+        printf("JUMPIFEQ $$%s$sub$%d$done GF@$op2 GF@$op3\n", fn, id);
         printf("GETCHAR GF@$t2 GF@$op1 GF@$op2\n");
         printf("CONCAT GF@$t1 GF@$t1 GF@$t2\n");
         printf("ADD GF@$op2 GF@$op2 int@1\n");
-        printf("JUMP $sub_loop_%d\n", id);
-        printf("LABEL $sub_err_%d\n", id);
+        printf("JUMP $$%s$sub$%d$loop\n", fn, id);
+        printf("LABEL $$%s$sub$%d$err\n", fn, id);
         printf("EXIT int@40\n");
-        printf("LABEL $sub_done_%d\n", id);
+        printf("LABEL $$%s$sub$%d$done\n", fn, id);
         printf("PUSHS GF@$t1\n");
     }
     /* TODO (ROZŠÍŘENÍ):
-     * - readBoolean(): READ GF@$op1 bool (při nil vrátí bool@false)
-     * - readIntMaybe() / readDoubleMaybe(): READ bez nahrazení nil nulou
+- - readBoolean(): READ GF@$op1 bool (při nil vrátí bool@false)
+- - readIntMaybe() / readDoubleMaybe(): READ bez nahrazení nil nulou
      */
 }
 
@@ -265,10 +276,10 @@ void PreOrderCollect(TStack *s, Node *root)
     if (root == NULL)
         return;
 
-    //Vložíme uzel na zásobník
+    // Vložíme uzel na zásobník
     pushNode(s, root);
 
-    //rekurzivně navštívíme pravý a pak levý podstrom
+    // rekurzivně navštívíme pravý a pak levý podstrom
     switch (root->type)
     {
     case VariableDeclaration:
@@ -329,8 +340,8 @@ void PreOrderCollect(TStack *s, Node *root)
         break;
 
     case Lambda:
-        /* TODO (LAMBDAS): anonymní funkce (parametry)
-        break;*/
+        /* TODO (LAMBDAS): anonymní funkce (parametry) */
+        break;
 
     case Match:
         /* TODO (ALGEBDT): výraz subject match { case ... } */
@@ -345,6 +356,8 @@ void PreOrderCollect(TStack *s, Node *root)
 
 static void PrintFromStack(TStack *s)
 {
+    const char *fn = getCurrentFuncPrefix();
+
     while (!IsEmpty(s))
     {
         Node *node = TopPtr(s)->node;
@@ -352,7 +365,7 @@ static void PrintFromStack(TStack *s)
         if (!node)
             continue;
 
-        int id = ++labelCounter;
+        int id = labelCounter++;
 
         switch (node->type)
         {
@@ -397,12 +410,12 @@ static void PrintFromStack(TStack *s)
             {
                 printf("POPS GF@$op1\n");
                 printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $un_flt_%d GF@$t1 string@float\n", id);
+                printf("JUMPIFEQ $$%s$un$%d$flt GF@$t1 string@float\n", fn, id);
                 printf("SUB GF@$op1 int@0 GF@$op1\n");
-                printf("JUMP $un_end_%d\n", id);
-                printf("LABEL $un_flt_%d\n", id);
+                printf("JUMP $$%s$un$%d$end\n", fn, id);
+                printf("LABEL $$%s$un$%d$flt\n", fn, id);
                 printf("SUB GF@$op1 float@0x0p+0 GF@$op1\n");
-                printf("LABEL $un_end_%d\n", id);
+                printf("LABEL $$%s$un$%d$end\n", fn, id);
                 printf("PUSHS GF@$op1\n");
             }
             /* TODO (BOOLTHEN): unární negace TT_ExclamationMark ('!') -> printf("NOTS\n"); */
@@ -417,13 +430,13 @@ static void PrintFromStack(TStack *s)
             if (op == TT_OP_Plus)
             {
                 printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $add_str_%d GF@$t1 string@string\n", id);
+                printf("JUMPIFEQ $$%s$add$%d$str GF@$t1 string@string\n", fn, id);
                 printNumericPromotion(id);
                 printf("ADD GF@$op1 GF@$op1 GF@$op2\n");
-                printf("JUMP $add_end_%d\n", id);
-                printf("LABEL $add_str_%d\n", id);
+                printf("JUMP $$%s$add$%d$end\n", fn, id);
+                printf("LABEL $$%s$add$%d$str\n", fn, id);
                 printf("CONCAT GF@$op1 GF@$op1 GF@$op2\n");
-                printf("LABEL $add_end_%d\n", id);
+                printf("LABEL $$%s$add$%d$end\n", fn, id);
                 printf("PUSHS GF@$op1\n");
             }
             else if (op == TT_OP_Minus)
@@ -442,21 +455,21 @@ static void PrintFromStack(TStack *s)
             {
                 printNumericPromotion(id);
                 printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $div_flt_%d GF@$t1 string@float\n", id);
+                printf("JUMPIFEQ $$%s$div$%d$flt GF@$t1 string@float\n", fn, id);
                 printf("IDIV GF@$op1 GF@$op1 GF@$op2\n");
-                printf("JUMP $div_end_%d\n", id);
-                printf("LABEL $div_flt_%d\n", id);
+                printf("JUMP $$%s$div$%d$end\n", fn, id);
+                printf("LABEL $$%s$div$%d$flt\n", fn, id);
                 printf("DIV GF@$op1 GF@$op1 GF@$op2\n");
-                printf("LABEL $div_end_%d\n", id);
+                printf("LABEL $$%s$div$%d$end\n", fn, id);
                 printf("PUSHS GF@$op1\n");
             }
             /* TODO (BOOLTHEN):
-             * - Relační operátory (TT_OP_Lower, TT_OP_LowerEqual, TT_OP_Greater,
-             *   TT_OP_GreaterEqual, TT_OP_Equal, TT_OP_NotEqual) přímo ve výrazech
-             * - Zkratové vyhodnocování '&&' a '||'
+- - Relační operátory (TT_OP_Lower, TT_OP_LowerEqual, TT_OP_Greater,
+-   TT_OP_GreaterEqual, TT_OP_Equal, TT_OP_NotEqual) přímo ve výrazech
+- - Zkratové vyhodnocování '&&' a '||'
              */
             /* TODO (LISTS):
-             * - Operátor '++' pro spojení dvou seznamů
+- - Operátor '++' pro spojení dvou seznamů
              */
             break;
         }
@@ -470,7 +483,7 @@ static void PrintFromStack(TStack *s)
             {
                 printf("CREATEFRAME\n");
                 printf("PUSHFRAME\n");
-                printf("CALL $fn_%s\n", node->functionCall.name->string);
+                printf("CALL $$%s\n", node->functionCall.name->string);
                 printf("POPFRAME\n");
             }
             break;
@@ -504,38 +517,38 @@ static void PrintFromStack(TStack *s)
 
         case FieldAccess:
             /* TODO (VALMEM / LISTS / ALGEBDT):
-             * - VALMEM:  .toString, .toInt, .floor, .length
-             * - LISTS:   .head, .tail, .toString
-             * - ALGEBDT: přístup k atributu datové třídy přes ARRAYGET
+- - VALMEM:  .toString, .toInt, .floor, .length
+- - LISTS:   .head, .tail, .toString
+- - ALGEBDT: přístup k atributu datové třídy přes ARRAYGET
              */
             break;
 
         case IndexAccess:
             /* TODO (LISTS):
-             * - POPS index (GF@$op2), POPS pole (GF@$op1)
-             * - Kontrola 0 <= index < delka (jinak EXIT int@40)
-             * - ARRAYGET GF@$t1 GF@$op1 (index + 1) -> PUSHS GF@$t1
+- - POPS index (GF@$op2), POPS pole (GF@$op1)
+- - Kontrola 0 <= index < delka (jinak EXIT int@40)
+- - ARRAYGET GF@$t1 GF@$op1 (index + 1) -> PUSHS GF@$t1
              */
             break;
 
         case ListLiteral:
             /* TODO (LISTS):
-             * - NEWARRAY GF@$op1 int@(count + 1)
-             * - ARRAYSET GF@$op1 int@0 int@count
-             * - POPS prvků od count po 1 do pole -> PUSHS GF@$op1
+- - NEWARRAY GF@$op1 int@(count + 1)
+- - ARRAYSET GF@$op1 int@0 int@count
+- - POPS prvků od count po 1 do pole -> PUSHS GF@$op1
              */
             break;
 
         case Lambda:
             /* TODO (LAMBDAS):
-             * - Vygenerování unikátního návěští $lambda_id, přeskočení těla pomocí JUMP
-             * - PUSHS string@$lambda_id (reference na funkci)
+- - Vygenerování unikátního návěští $$<fn>$lambda$<id>, přeskočení těla pomocí JUMP
+- - PUSHS string@$$<fn>$lambda$<id> (reference na funkci)
              */
             break;
 
         case Match:
             /* TODO (ALGEBDT):
-             * - Postupné porovnání vzorů (literál, id: typ, konstruktor, _) a stráží
+- - Postupné porovnání vzorů (literál, id: typ, konstruktor, _) a stráží
              */
             break;
 
@@ -558,7 +571,8 @@ static void PrintRelationalCondition(TStack *s, Node *cond)
     PreOrderCollect(s, cond->binary.right);
     PrintFromStack(s);
 
-    int id = ++labelCounter;
+    const char *fn = getCurrentFuncPrefix();
+    int id = labelCounter++;
     TokenType op = cond->binary.operator;
 
     printf("POPS GF@$op2\n");
@@ -568,9 +582,9 @@ static void PrintRelationalCondition(TStack *s, Node *cond)
         op == TT_OP_LowerEqual || op == TT_OP_GreaterEqual)
     {
         printf("TYPE GF@$t1 GF@$op1\n");
-        printf("JUMPIFEQ $rel_ok_%d GF@$t1 string@string\n", id);
+        printf("JUMPIFEQ $$%s$rel$%d$ok GF@$t1 string@string\n", fn, id);
         printNumericPromotion(id);
-        printf("LABEL $rel_ok_%d\n", id);
+        printf("LABEL $$%s$rel$%d$ok\n", fn, id);
 
         if (op == TT_OP_Lower)
         {
@@ -596,9 +610,9 @@ static void PrintRelationalCondition(TStack *s, Node *cond)
     {
         printf("TYPE GF@$t1 GF@$op1\n");
         printf("TYPE GF@$t2 GF@$op2\n");
-        printf("JUMPIFEQ $eq_ok_%d GF@$t1 GF@$t2\n", id);
+        printf("JUMPIFEQ $$%s$eq$%d$ok GF@$t1 GF@$t2\n", fn, id);
         printNumericPromotion(id);
-        printf("LABEL $eq_ok_%d\n", id);
+        printf("LABEL $$%s$eq$%d$ok\n", fn, id);
 
         printf("EQ GF@$op1 GF@$op1 GF@$op2\n");
         if (op == TT_OP_NotEqual)
@@ -694,13 +708,13 @@ void PreOrderGenerate(TStack *s, Node *root)
 
         if (root->function.isMain)
         {
-            printf("LABEL $main\n");
+            printf("LABEL $$main\n");
             printf("CREATEFRAME\n");
             printf("PUSHFRAME\n");
         }
         else
         {
-            printf("LABEL $fn_%s\n", root->function.name->string);
+            printf("LABEL $$%s\n", root->function.name->string);
             Array *params = root->function.parameters;
             if (params)
             {
@@ -741,46 +755,49 @@ void PreOrderGenerate(TStack *s, Node *root)
 
     case If:
     {
-        int id = ++labelCounter;
+        const char *fn = getCurrentFuncPrefix();
+        int id = labelCounter++;
 
         // 1. Podmínka (v základním zadání jediný relační výraz)
         PrintRelationalCondition(s, root->ifStatement.condition);
 
         // 2. Skok na povinnou větev else při neplatnosti podmínky
         printf("PUSHS bool@false\n");
-        printf("JUMPIFEQS $if_else_%d\n", id);
+        printf("JUMPIFEQS $$%s$if$%d$else\n", fn, id);
 
         // 3. Povinný blok větve then
         PreOrderGenerate(s, root->ifStatement.thenBody);
         printf("POPS GF@$t1\n");
-        printf("JUMP $if_end_%d\n", id);
+        printf("JUMP $$%s$if$%d$end\n", fn, id);
 
         // 4. Povinný blok větve else
-        printf("LABEL $if_else_%d\n", id);
+        printf("LABEL $$%s$if$%d$else\n", fn, id);
         PreOrderGenerate(s, root->ifStatement.elseBody);
         printf("POPS GF@$t1\n");
 
         // 5. Konec podmíněného příkazu -> vrací () (Unit)
-        printf("LABEL $if_end_%d\n", id);
+        printf("LABEL $$%s$if$%d$end\n", fn, id);
         printf("PUSHS nil@nil\n");
         break;
     }
 
     case While:
     {
-        int id = ++labelCounter;
-        printf("LABEL $while_start_%d\n", id);
+        const char *fn = getCurrentFuncPrefix();
+        int id = labelCounter++;
+
+        printf("LABEL $$%s$while$%d\n", fn, id);
 
         PrintRelationalCondition(s, root->whileStatement.condition);
 
         printf("PUSHS bool@false\n");
-        printf("JUMPIFEQS $while_end_%d\n", id);
+        printf("JUMPIFEQS $$%s$while$%d$end\n", fn, id);
 
         PreOrderGenerate(s, root->whileStatement.body);
         printf("POPS GF@$t1\n");
 
-        printf("JUMP $while_start_%d\n", id);
-        printf("LABEL $while_end_%d\n", id);
+        printf("JUMP $$%s$while$%d\n", fn, id);
+        printf("LABEL $$%s$while$%d$end\n", fn, id);
         printf("PUSHS nil@nil\n");
         break;
     }
@@ -788,10 +805,10 @@ void PreOrderGenerate(TStack *s, Node *root)
     case For:
     {
         /* TODO (CONTROL):
-         * 1. Vyhodnotit meze (from, to, step) přes PreOrderCollect + PrintFromStack
-         * 2. Pokud je step == 0 -> EXIT int@40
-         * 3. Smyčka s kontrolou stráží (guards) a průchodem těla (body)
-         * 4. Na konci PUSHS nil@nil
+- 1. Vyhodnotit meze (from, to, step) přes PreOrderCollect + PrintFromStack
+- 2. Pokud je step == 0 -> EXIT int@40
+- 3. Smyčka s kontrolou stráží (guards) a průchodem těla (body)
+- 4. Na konci PUSHS nil@nil
          */
         break;
     }
@@ -799,9 +816,9 @@ void PreOrderGenerate(TStack *s, Node *root)
     case DataClassDeclaration:
     {
         /* TODO (ALGEBDT):
-         * - Vygenerovat konstruktorovou funkci LABEL $fn_<DataClassName>,
-         *   která vytvoří pole o velikosti (počet atributů + 1), na index 0
-         *   uloží jméno třídy a na indexy 1..N parametry, a vrátí pole na zásobníku.
+- - Vygenerovat konstruktorovou funkci LABEL $$<DataClassName>,
+-   která vytvoří pole o velikosti (počet atributů + 1), na index 0
+-   uloží jméno třídy a na indexy 1..N parametry, a vrátí pole na zásobníku.
          */
         break;
     }
@@ -841,7 +858,7 @@ bool generateCode(Program *program)
     printf("DEFVAR GF@$op3\n");
     printf("DEFVAR GF@$t1\n");
     printf("DEFVAR GF@$t2\n");
-    printf("JUMP $main\n\n");
+    printf("JUMP $$main\n\n");
 
     TStack s;
     InitStack(&s);
