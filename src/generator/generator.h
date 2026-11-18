@@ -28,10 +28,9 @@ typedef struct
     int id;
 } Label;
 
-/* zásobník pro uzly AST nebo návěští, převzato z 5. přednášky IAL */
+/* zásobník pro návěští, převzato z 5. přednášky IAL */
 typedef struct tdata
 {
-    Node *node;
     Label label;
 } TData;
 

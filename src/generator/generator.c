@@ -53,17 +53,16 @@ void DisposeStack(TStack *s)
     }
 }
 
-static void pushNode(TStack *s, Node *node)
+static void pushLabel(TStack *s, LabelKind kind, int id)
 {
-    TData d = {.node = node, .label = {LBL_NONE, 0}};
+    TData d = {.node = NULL, .label = {kind, id}};
     Push(s, d);
 }
 
-/*pomocné funkce pro formátování a vestavěné funkce*/
-
 static Node *currentFunc = NULL;
-static int labelCounter = 0;
+static int labelCounter = 0; // čítač pro číslování návěští
 
+/* funkce získá název funkce z uzlu, jinak vrací global*/
 static const char *getCurrentFuncPrefix(void)
 {
     if (currentFunc && currentFunc->function.name && currentFunc->function.name->string)
@@ -73,6 +72,7 @@ static const char *getCurrentFuncPrefix(void)
     return "global";
 }
 
+// funkce vytiskne řetězec ve formátu pro jazyk IFJcode26 s předponou string@
 static void printEscapedString(const char *raw)
 {
     printf("string@");
@@ -92,6 +92,7 @@ static void printEscapedString(const char *raw)
     }
 }
 
+/* odstranění podtržítek a přípony d nebo D z čísel*/
 static void cleanNumericLiteral(const char *src, char *dst, size_t dstSize)
 {
     size_t j = 0;
@@ -142,6 +143,7 @@ static bool isBuiltinFunction(String *name)
 - - ALGEBDT:  readIntMaybe, readDoubleMaybe*/
 }
 
+/* tisk vestavěných funkcí*/
 static void printBuiltinFunction(Node *callNode)
 {
     String *name = callNode->functionCall.name;
@@ -269,82 +271,227 @@ static void printBuiltinFunction(Node *callNode)
      */
 }
 
-/*ukladání výrazu/příkazu do zásobníku*/
+/*přímý post-order průchod výrazů a příkazů*/
 
-void PreOrderCollect(TStack *s, Node *root)
+static void PostOrderGenerate(Node *node)
 {
-    if (root == NULL)
+    if (node == NULL)
         return;
 
-    // Vložíme uzel na zásobník
-    pushNode(s, root);
+    const char *fn = getCurrentFuncPrefix();
+    int id = labelCounter++;
 
-    // rekurzivně navštívíme pravý a pak levý podstrom
-    switch (root->type)
+    switch (node->type)
     {
-    case VariableDeclaration:
-        PreOrderCollect(s, root->variable.initializer);
+    case Literal:
+    {
+        const char *raw = node->literal.value ? node->literal.value->string : "";
+        char numBuf[128];
+        if (node->literal.type == Type_Int)
+        {
+            cleanNumericLiteral(raw, numBuf, sizeof(numBuf));
+            printf("PUSHS int@%s\n", numBuf);
+        }
+        else if (node->literal.type == Type_Double)
+        {
+            cleanNumericLiteral(raw, numBuf, sizeof(numBuf));
+            printf("PUSHS float@%a\n", strtod(numBuf, NULL));
+        }
+        else if (node->literal.type == Type_String)
+        {
+            printf("PUSHS ");
+            printEscapedString(raw);
+            printf("\n");
+        }
+        else if (node->literal.type == Type_Boolean)
+        {
+            /* TODO (BOOLTHEN)*/
+            printf("PUSHS bool@%s\n", raw);
+        }
+        else
+        {
+            printf("PUSHS nil@nil\n");
+        }
         break;
+    }
 
-    case Assignment:
-        PreOrderCollect(s, root->assignment.value);
-        break;
-
-    case Return:
-        PreOrderCollect(s, root->returnStatement.value);
-        break;
-
-    case ExpressionStatement:
-        PreOrderCollect(s, root->expressionStatement.expression);
+    case VariableReference:
+        printf("PUSHS LF@%s\n", node->variableReference.name->string);
         break;
 
     case UnaryOperation:
-        PreOrderCollect(s, root->unary.operand);
+        PostOrderGenerate(node->unary.operand);
+        if (node->unary.operator == TT_OP_Minus)
+        {
+            printf("POPS GF@$op1\n");
+            printf("TYPE GF@$t1 GF@$op1\n");
+            printf("JUMPIFEQ $$%s$un$%d$flt GF@$t1 string@float\n", fn, id);
+            printf("SUB GF@$op1 int@0 GF@$op1\n");
+            printf("JUMP $$%s$un$%d$end\n", fn, id);
+            printf("LABEL $$%s$un$%d$flt\n", fn, id);
+            printf("SUB GF@$op1 float@0x0p+0 GF@$op1\n");
+            printf("LABEL $$%s$un$%d$end\n", fn, id);
+            printf("PUSHS GF@$op1\n");
+        }
+        /* TODO (BOOLTHEN): unární negace TT_ExclamationMark ('!') -> printf("NOTS\n"); */
         break;
 
     case BinaryOperation:
-        PreOrderCollect(s, root->binary.right);
-        PreOrderCollect(s, root->binary.left);
+    {
+        PostOrderGenerate(node->binary.left);
+        PostOrderGenerate(node->binary.right);
+
+        printf("POPS GF@$op2\n");
+        printf("POPS GF@$op1\n");
+        TokenType op = node->binary.operator;
+
+        if (op == TT_OP_Plus)
+        {
+            printf("TYPE GF@$t1 GF@$op1\n");
+            printf("JUMPIFEQ $$%s$add$%d$str GF@$t1 string@string\n", fn, id);
+            printNumericPromotion(id);
+            printf("ADD GF@$op1 GF@$op1 GF@$op2\n");
+            printf("JUMP $$%s$add$%d$end\n", fn, id);
+            printf("LABEL $$%s$add$%d$str\n", fn, id);
+            printf("CONCAT GF@$op1 GF@$op1 GF@$op2\n");
+            printf("LABEL $$%s$add$%d$end\n", fn, id);
+            printf("PUSHS GF@$op1\n");
+        }
+        else if (op == TT_OP_Minus)
+        {
+            printNumericPromotion(id);
+            printf("SUB GF@$op1 GF@$op1 GF@$op2\n");
+            printf("PUSHS GF@$op1\n");
+        }
+        else if (op == TT_OP_Star)
+        {
+            printNumericPromotion(id);
+            printf("MUL GF@$op1 GF@$op1 GF@$op2\n");
+            printf("PUSHS GF@$op1\n");
+        }
+        else if (op == TT_OP_Backslash)
+        {
+            printNumericPromotion(id);
+            printf("TYPE GF@$t1 GF@$op1\n");
+            printf("JUMPIFEQ $$%s$div$%d$flt GF@$t1 string@float\n", fn, id);
+            printf("IDIV GF@$op1 GF@$op1 GF@$op2\n");
+            printf("JUMP $$%s$div$%d$end\n", fn, id);
+            printf("LABEL $$%s$div$%d$flt\n", fn, id);
+            printf("DIV GF@$op1 GF@$op1 GF@$op2\n");
+            printf("LABEL $$%s$div$%d$end\n", fn, id);
+            printf("PUSHS GF@$op1\n");
+        }
+        /* TODO (BOOLTHEN):
+- - Relační operátory (TT_OP_Lower, TT_OP_LowerEqual, TT_OP_Greater,
+-   TT_OP_GreaterEqual, TT_OP_Equal, TT_OP_NotEqual) přímo ve výrazech
+- - Zkratové vyhodnocování '&&' a '||'
+         */
+        /* TODO (LISTS):
+- - Operátor '++' pro spojení dvou seznamů
+         */
         break;
+    }
 
     case FunctionCall:
-        if (root->functionCall.arguments)
+        if (node->functionCall.arguments)
         {
-            for (int i = (int)array_length(root->functionCall.arguments) - 1; i >= 0; i--)
+            for (size_t i = 0; i < array_length(node->functionCall.arguments); i++)
             {
-                PreOrderCollect(s, array_get(root->functionCall.arguments, i));
+                PostOrderGenerate(array_get(node->functionCall.arguments, i));
             }
+        }
+        if (isBuiltinFunction(node->functionCall.name))
+        {
+            printBuiltinFunction(node);
+        }
+        else
+        {
+            printf("CREATEFRAME\n");
+            printf("PUSHFRAME\n");
+            printf("CALL $$%s\n", node->functionCall.name->string);
+            printf("POPFRAME\n");
         }
         break;
 
+    case VariableDeclaration:
+        PostOrderGenerate(node->variable.initializer);
+        printf("POPS LF@%s\n", node->variable.name->string);
+        printf("PUSHS nil@nil\n");
+        break;
+
+    case Assignment:
+        PostOrderGenerate(node->assignment.value);
+        printf("POPS LF@%s\n", node->assignment.name->string);
+        printf("PUSHS nil@nil\n");
+        break;
+
+    case ExpressionStatement:
+        PostOrderGenerate(node->expressionStatement.expression);
+        break;
+
+    case Return:
+        if (node->returnStatement.value)
+        {
+            PostOrderGenerate(node->returnStatement.value);
+        }
+        else
+        {
+            printf("PUSHS nil@nil\n");
+        }
+        if (currentFunc && currentFunc->function.hasReturnType &&
+            currentFunc->function.returnType == Type_Unit)
+        {
+            printf("POPS GF@$t1\n");
+            printf("PUSHS nil@nil\n");
+        }
+        printf("RETURN\n");
+        break;
+
     case FieldAccess:
-        /* TODO (VALMEM / ALGEBDT): přístup k členu výraz.id */
-        PreOrderCollect(s, root->fieldAccess.object);
+        /* TODO (VALMEM / LISTS / ALGEBDT):
+- - VALMEM:  .toString, .toInt, .floor, .length
+- - LISTS:   .head, .tail, .toString
+- - ALGEBDT: přístup k atributu datové třídy přes ARRAYGET
+         */
+        PostOrderGenerate(node->fieldAccess.object);
         break;
 
     case IndexAccess:
-        /* TODO (LISTS): přístup k prvku seznamu list(index) */
-        PreOrderCollect(s, root->indexAccess.index);
-        PreOrderCollect(s, root->indexAccess.object);
+        /* TODO (LISTS):
+- - POPS index (GF@$op2), POPS pole (GF@$op1)
+- - Kontrola 0 <= index < delka (jinak EXIT int@40)
+- - ARRAYGET GF@$t1 GF@$op1 (index + 1) -> PUSHS GF@$t1
+         */
+        PostOrderGenerate(node->indexAccess.object);
+        PostOrderGenerate(node->indexAccess.index);
         break;
 
     case ListLiteral:
-        /* TODO (LISTS): prvky seznamu List(v1, v2, ...) od posledního k prvnímu */
-        if (root->listLiteral.elements)
+        /* TODO (LISTS):
+- - NEWARRAY GF@$op1 int@(count + 1)
+- - ARRAYSET GF@$op1 int@0 int@count
+- - POPS prvků od count po 1 do pole -> PUSHS GF@$op1
+         */
+        if (node->listLiteral.elements)
         {
-            for (int i = (int)array_length(root->listLiteral.elements) - 1; i >= 0; i--)
+            for (size_t i = 0; i < array_length(node->listLiteral.elements); i++)
             {
-                PreOrderCollect(s, array_get(root->listLiteral.elements, i));
+                PostOrderGenerate(array_get(node->listLiteral.elements, i));
             }
         }
         break;
 
     case Lambda:
-        /* TODO (LAMBDAS): anonymní funkce (parametry) */
+        /* TODO (LAMBDAS):
+- - Vygenerování unikátního návěští $$<fn>$lambda$<id>, přeskočení těla pomocí JUMP
+- - PUSHS string@$$<fn>$lambda$<id> (reference na funkci)
+         */
         break;
 
     case Match:
-        /* TODO (ALGEBDT): výraz subject match { case ... } */
+        /* TODO (ALGEBDT):
+- - Postupné porovnání vzorů (literál, id: typ, konstruktor, _) a stráží
+         */
         break;
 
     default:
@@ -352,224 +499,15 @@ void PreOrderCollect(TStack *s, Node *root)
     }
 }
 
-/*výpis hodnot ze zásobníku*/
-
-static void PrintFromStack(TStack *s)
-{
-    const char *fn = getCurrentFuncPrefix();
-
-    while (!IsEmpty(s))
-    {
-        Node *node = TopPtr(s)->node;
-        Pop(s);
-        if (!node)
-            continue;
-
-        int id = labelCounter++;
-
-        switch (node->type)
-        {
-        case Literal:
-        {
-            const char *raw = node->literal.value ? node->literal.value->string : "";
-            char numBuf[128];
-            if (node->literal.type == Type_Int)
-            {
-                cleanNumericLiteral(raw, numBuf, sizeof(numBuf));
-                printf("PUSHS int@%s\n", numBuf);
-            }
-            else if (node->literal.type == Type_Double)
-            {
-                cleanNumericLiteral(raw, numBuf, sizeof(numBuf));
-                printf("PUSHS float@%a\n", strtod(numBuf, NULL));
-            }
-            else if (node->literal.type == Type_String)
-            {
-                printf("PUSHS ");
-                printEscapedString(raw);
-                printf("\n");
-            }
-            else if (node->literal.type == Type_Boolean)
-            {
-                /* TODO (BOOLTHEN)*/
-                printf("PUSHS bool@%s\n", raw);
-            }
-            else
-            {
-                printf("PUSHS nil@nil\n");
-            }
-            break;
-        }
-
-        case VariableReference:
-            printf("PUSHS LF@%s\n", node->variableReference.name->string);
-            break;
-
-        case UnaryOperation:
-            if (node->unary.operator == TT_OP_Minus)
-            {
-                printf("POPS GF@$op1\n");
-                printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $$%s$un$%d$flt GF@$t1 string@float\n", fn, id);
-                printf("SUB GF@$op1 int@0 GF@$op1\n");
-                printf("JUMP $$%s$un$%d$end\n", fn, id);
-                printf("LABEL $$%s$un$%d$flt\n", fn, id);
-                printf("SUB GF@$op1 float@0x0p+0 GF@$op1\n");
-                printf("LABEL $$%s$un$%d$end\n", fn, id);
-                printf("PUSHS GF@$op1\n");
-            }
-            /* TODO (BOOLTHEN): unární negace TT_ExclamationMark ('!') -> printf("NOTS\n"); */
-            break;
-
-        case BinaryOperation:
-        {
-            printf("POPS GF@$op2\n");
-            printf("POPS GF@$op1\n");
-            TokenType op = node->binary.operator;
-
-            if (op == TT_OP_Plus)
-            {
-                printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $$%s$add$%d$str GF@$t1 string@string\n", fn, id);
-                printNumericPromotion(id);
-                printf("ADD GF@$op1 GF@$op1 GF@$op2\n");
-                printf("JUMP $$%s$add$%d$end\n", fn, id);
-                printf("LABEL $$%s$add$%d$str\n", fn, id);
-                printf("CONCAT GF@$op1 GF@$op1 GF@$op2\n");
-                printf("LABEL $$%s$add$%d$end\n", fn, id);
-                printf("PUSHS GF@$op1\n");
-            }
-            else if (op == TT_OP_Minus)
-            {
-                printNumericPromotion(id);
-                printf("SUB GF@$op1 GF@$op1 GF@$op2\n");
-                printf("PUSHS GF@$op1\n");
-            }
-            else if (op == TT_OP_Star)
-            {
-                printNumericPromotion(id);
-                printf("MUL GF@$op1 GF@$op1 GF@$op2\n");
-                printf("PUSHS GF@$op1\n");
-            }
-            else if (op == TT_OP_Backslash)
-            {
-                printNumericPromotion(id);
-                printf("TYPE GF@$t1 GF@$op1\n");
-                printf("JUMPIFEQ $$%s$div$%d$flt GF@$t1 string@float\n", fn, id);
-                printf("IDIV GF@$op1 GF@$op1 GF@$op2\n");
-                printf("JUMP $$%s$div$%d$end\n", fn, id);
-                printf("LABEL $$%s$div$%d$flt\n", fn, id);
-                printf("DIV GF@$op1 GF@$op1 GF@$op2\n");
-                printf("LABEL $$%s$div$%d$end\n", fn, id);
-                printf("PUSHS GF@$op1\n");
-            }
-            /* TODO (BOOLTHEN):
-- - Relační operátory (TT_OP_Lower, TT_OP_LowerEqual, TT_OP_Greater,
--   TT_OP_GreaterEqual, TT_OP_Equal, TT_OP_NotEqual) přímo ve výrazech
-- - Zkratové vyhodnocování '&&' a '||'
-             */
-            /* TODO (LISTS):
-- - Operátor '++' pro spojení dvou seznamů
-             */
-            break;
-        }
-
-        case FunctionCall:
-            if (isBuiltinFunction(node->functionCall.name))
-            {
-                printBuiltinFunction(node);
-            }
-            else
-            {
-                printf("CREATEFRAME\n");
-                printf("PUSHFRAME\n");
-                printf("CALL $$%s\n", node->functionCall.name->string);
-                printf("POPFRAME\n");
-            }
-            break;
-
-        case VariableDeclaration:
-            printf("POPS LF@%s\n", node->variable.name->string);
-            printf("PUSHS nil@nil\n");
-            break;
-
-        case Assignment:
-            printf("POPS LF@%s\n", node->assignment.name->string);
-            printf("PUSHS nil@nil\n");
-            break;
-
-        case ExpressionStatement:
-            break;
-
-        case Return:
-            if (!node->returnStatement.value)
-            {
-                printf("PUSHS nil@nil\n");
-            }
-            if (currentFunc && currentFunc->function.hasReturnType &&
-                currentFunc->function.returnType == Type_Unit)
-            {
-                printf("POPS GF@$t1\n");
-                printf("PUSHS nil@nil\n");
-            }
-            printf("RETURN\n");
-            break;
-
-        case FieldAccess:
-            /* TODO (VALMEM / LISTS / ALGEBDT):
-- - VALMEM:  .toString, .toInt, .floor, .length
-- - LISTS:   .head, .tail, .toString
-- - ALGEBDT: přístup k atributu datové třídy přes ARRAYGET
-             */
-            break;
-
-        case IndexAccess:
-            /* TODO (LISTS):
-- - POPS index (GF@$op2), POPS pole (GF@$op1)
-- - Kontrola 0 <= index < delka (jinak EXIT int@40)
-- - ARRAYGET GF@$t1 GF@$op1 (index + 1) -> PUSHS GF@$t1
-             */
-            break;
-
-        case ListLiteral:
-            /* TODO (LISTS):
-- - NEWARRAY GF@$op1 int@(count + 1)
-- - ARRAYSET GF@$op1 int@0 int@count
-- - POPS prvků od count po 1 do pole -> PUSHS GF@$op1
-             */
-            break;
-
-        case Lambda:
-            /* TODO (LAMBDAS):
-- - Vygenerování unikátního návěští $$<fn>$lambda$<id>, přeskočení těla pomocí JUMP
-- - PUSHS string@$$<fn>$lambda$<id> (reference na funkci)
-             */
-            break;
-
-        case Match:
-            /* TODO (ALGEBDT):
-- - Postupné porovnání vzorů (literál, id: typ, konstruktor, _) a stráží
-             */
-            break;
-
-        default:
-            break;
-        }
-    }
-}
-
 /*vyhodnocení podmínky pro if*/
 
-static void PrintRelationalCondition(TStack *s, Node *cond)
+static void PrintRelationalCondition(Node *cond)
 {
     if (!cond || cond->type != BinaryOperation)
         return;
 
-    PreOrderCollect(s, cond->binary.left);
-    PrintFromStack(s);
-
-    PreOrderCollect(s, cond->binary.right);
-    PrintFromStack(s);
+    PostOrderGenerate(cond->binary.left);
+    PostOrderGenerate(cond->binary.right);
 
     const char *fn = getCurrentFuncPrefix();
     int id = labelCounter++;
@@ -759,24 +697,30 @@ void PreOrderGenerate(TStack *s, Node *root)
         int id = labelCounter++;
 
         // 1. Podmínka (v základním zadání jediný relační výraz)
-        PrintRelationalCondition(s, root->ifStatement.condition);
+        PrintRelationalCondition(root->ifStatement.condition);
 
         // 2. Skok na povinnou větev else při neplatnosti podmínky
+        pushLabel(s, LBL_IF_THEN_END, id);
         printf("PUSHS bool@false\n");
         printf("JUMPIFEQS $$%s$if$%d$else\n", fn, id);
 
         // 3. Povinný blok větve then
         PreOrderGenerate(s, root->ifStatement.thenBody);
         printf("POPS GF@$t1\n");
-        printf("JUMP $$%s$if$%d$end\n", fn, id);
+        int curId = TopPtr(s)->label.id;
+        Pop(s);
+        pushLabel(s, LBL_IF_ELSE_END, curId);
+        printf("JUMP $$%s$if$%d$end\n", fn, curId);
 
         // 4. Povinný blok větve else
-        printf("LABEL $$%s$if$%d$else\n", fn, id);
+        printf("LABEL $$%s$if$%d$else\n", fn, curId);
         PreOrderGenerate(s, root->ifStatement.elseBody);
         printf("POPS GF@$t1\n");
 
         // 5. Konec podmíněného příkazu -> vrací () (Unit)
-        printf("LABEL $$%s$if$%d$end\n", fn, id);
+        curId = TopPtr(s)->label.id;
+        Pop(s);
+        printf("LABEL $$%s$if$%d$end\n", fn, curId);
         printf("PUSHS nil@nil\n");
         break;
     }
@@ -786,9 +730,10 @@ void PreOrderGenerate(TStack *s, Node *root)
         const char *fn = getCurrentFuncPrefix();
         int id = labelCounter++;
 
+        pushLabel(s, LBL_WHILE_END, id);
         printf("LABEL $$%s$while$%d\n", fn, id);
 
-        PrintRelationalCondition(s, root->whileStatement.condition);
+        PrintRelationalCondition(root->whileStatement.condition);
 
         printf("PUSHS bool@false\n");
         printf("JUMPIFEQS $$%s$while$%d$end\n", fn, id);
@@ -796,8 +741,10 @@ void PreOrderGenerate(TStack *s, Node *root)
         PreOrderGenerate(s, root->whileStatement.body);
         printf("POPS GF@$t1\n");
 
-        printf("JUMP $$%s$while$%d\n", fn, id);
-        printf("LABEL $$%s$while$%d$end\n", fn, id);
+        int curId = TopPtr(s)->label.id;
+        Pop(s);
+        printf("JUMP $$%s$while$%d\n", fn, curId);
+        printf("LABEL $$%s$while$%d$end\n", fn, curId);
         printf("PUSHS nil@nil\n");
         break;
     }
@@ -805,7 +752,7 @@ void PreOrderGenerate(TStack *s, Node *root)
     case For:
     {
         /* TODO (CONTROL):
-- 1. Vyhodnotit meze (from, to, step) přes PreOrderCollect + PrintFromStack
+- 1. Vyhodnotit meze (from, to, step) přes PostOrderGenerate
 - 2. Pokud je step == 0 -> EXIT int@40
 - 3. Smyčka s kontrolou stráží (guards) a průchodem těla (body)
 - 4. Na konci PUSHS nil@nil
@@ -823,7 +770,7 @@ void PreOrderGenerate(TStack *s, Node *root)
         break;
     }
 
-    /* Statement nebo výraz -> PreOrderCollect uloží na zásobník a PrintFromStack vypíše */
+    /* Statement nebo výraz -> přímý post-order výpis */
     case VariableDeclaration:
     case Assignment:
     case Return:
@@ -838,8 +785,7 @@ void PreOrderGenerate(TStack *s, Node *root)
     case ListLiteral:
     case Lambda:
     case Match:
-        PreOrderCollect(s, root);
-        PrintFromStack(s);
+        PostOrderGenerate(root);
         break;
 
     default:
