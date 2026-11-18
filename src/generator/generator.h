@@ -1,5 +1,5 @@
 /**
- * Projekt IFJ26
+ * Hlavičkový soubor pro generátor cílového kódu
  * Autor: xtomsud00 (David Tomšů)
  */
 

@@ -1,5 +1,5 @@
 /**
-- Projekt: IFJ26
+- Generátor cílového kódu IFJcode26
 - Autor: xtomsud00 (David Tomšů)
  *
  */
@@ -393,9 +393,11 @@ static void PostOrderGenerate(Node *node)
     }
 
     case FunctionCall:
+
         if (node->functionCall.arguments)
         {
-            for (size_t i = 0; i < array_length(node->functionCall.arguments); i++)
+            size_t argCount = array_length(node->functionCall.arguments);
+            for (size_t i = 0; i < argCount; i++)
             {
                 PostOrderGenerate(array_get(node->functionCall.arguments, i));
             }
