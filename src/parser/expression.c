@@ -1,4 +1,4 @@
-/*
+/* Precedenční syntaktická analýza výrazů
  * Autor: Oleg Semenov (x239664)
  */
 
@@ -316,6 +316,73 @@ static bool reduce(PrecStack *s)
     return false;
 }
 
+/* Zpracování volání funkce uvnitř výrazu */
+static Node *parse_call(Parser *parser)
+{
+    Node *node = malloc(sizeof(Node));
+    if (node == NULL) {
+        return NULL;
+    }
+
+    node->type = FunctionCall;
+    node->functionCall.name = parser->current.value;
+    parser->current.value = NULL;
+
+    node->functionCall.arguments = array_new(4);
+    if (node->functionCall.arguments == NULL) {
+        goto error;
+    }
+
+    if (advance(parser)) {              // na '('
+        goto error;
+    }
+
+    if (parser->current.type != TT_LeftParenthesis) {
+        goto error;
+    }
+
+    if (advance(parser)) {              // první argument nebo ')'
+        goto error;
+    }
+
+    if (parser->current.type != TT_RightParenthesis) {
+        while (true)
+        {
+            Node *arg = parseExpression(parser);
+            if (arg == NULL) {
+                goto error;
+            }
+
+            if (!array_append(node->functionCall.arguments, arg)) {
+                node_free(arg);
+                goto error;
+            }
+
+            if (parser->current.type == TT_Comma) {
+                if (advance(parser)) {
+                    goto error;
+                }
+            } else {
+                break;
+            }
+        }
+    }
+
+    if (parser->current.type != TT_RightParenthesis) {
+        goto error;
+    }
+
+    if (advance(parser)) {
+        goto error;
+    }
+
+    return node;
+
+error:
+    node_free(node);
+    return NULL;
+}
+
 /* Precedenční syntaktická analýza výrazu */
 Node *parseExpression(Parser *parser)
 {
@@ -351,8 +418,30 @@ Node *parseExpression(Parser *parser)
 
         switch (action)
         {
-            case PREC_SHIFT:
-            {
+                case PREC_SHIFT:
+                {
+                /* volání funkce: identifikátor za kterým následuje '(' */
+                if (b == PREC_OPERAND &&
+                    parser->current.type == TT_Identifier &&
+                    parser->next.type == TT_LeftParenthesis) {
+
+                    Node *call = parse_call(parser);
+                    if (call == NULL) {
+                        return NULL;
+                    }
+
+                    PrecItem item = {0};
+                    item.type = ITEM_NONTERMINAL;
+                    item.node = call;
+
+                    if (!stack_push(&stack, item)) {
+                        node_free(call);
+                        return NULL;
+                    }
+
+                    break;
+                }
+
                 if (!stack_insert_marker(&stack)) {
                     return NULL;
                 }
@@ -377,7 +466,6 @@ Node *parseExpression(Parser *parser)
 
                 break;
             }
-
             case PREC_EQUAL:
             {
                 PrecItem item = {0};
@@ -426,4 +514,3 @@ Node *parseExpression(Parser *parser)
         }
     }
 }
-
