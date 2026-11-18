@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include "parser_internal.h"
+#define PREC_STACK_MAX 256
 
 /* Symboly precedenční tabulky */
 typedef enum {
@@ -81,4 +82,76 @@ static PrecSymbol get_symbol(Token token, bool expect_operand)
         default:
             return PREC_END;
     }
+}
+/* Druh prvku na zásobníku PSA */
+typedef enum {
+    ITEM_TERMINAL,     
+    ITEM_NONTERMINAL,  
+    ITEM_MARKER   
+} PrecItemType;
+
+/* Prvek zásobníku PSA */
+typedef struct {
+    PrecItemType type;
+    PrecSymbol symbol;
+    Token token;
+    Node *node;
+} PrecItem;
+
+typedef struct {
+    PrecItem items[PREC_STACK_MAX];
+    int top; // Počet prvků = index prvního volného místa
+} PrecStack;
+
+
+static void stack_init(PrecStack *s)
+{
+    s->top = 0;
+    PrecItem item = {0};
+    item.type = ITEM_TERMINAL;
+    item.symbol = PREC_END;
+    s->items[s->top++] = item;
+}
+
+static bool stack_push(PrecStack *s, PrecItem item)
+{
+    if (s->top >= PREC_STACK_MAX)
+        return false;
+
+    s->items[s->top++] = item;
+    return true;
+}
+
+static PrecItem *stack_top_terminal(PrecStack *s)
+{
+    for (int i = s->top - 1; i >= 0; i--)
+    {
+        if (s->items[i].type == ITEM_TERMINAL)
+            return &s->items[i];
+    }
+
+    return NULL;
+}
+
+static bool stack_insert_marker(PrecStack *s)
+{
+    if (s->top >= PREC_STACK_MAX) {
+        return false;
+    }
+    int pos = s->top - 1;
+    while (pos >= 0 && s->items[pos].type != ITEM_TERMINAL)
+        pos--;
+    if (pos < 0) {
+        return false;
+    }
+
+    pos++;
+    for (int i = s->top; i > pos; i--)
+        s->items[i] = s->items[i - 1];
+    PrecItem marker = {0};
+    marker.type = ITEM_MARKER;
+    s->items[pos] = marker;
+    s->top++;
+
+    return true;
 }
