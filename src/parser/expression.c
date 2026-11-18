@@ -3,6 +3,7 @@
  */
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include "parser_internal.h"
 #define PREC_STACK_MAX 256
 
@@ -156,10 +157,162 @@ static bool stack_insert_marker(PrecStack *s)
     return true;
 }
 
-/* Redukce výrazu */
+/* Redukce handle na zásobníku podle pravidel:
+ *   E -> i,  E -> -E,  E -> (E),  E -> E op E */
 static bool reduce(PrecStack *s)
 {
-    (void)s;
+    /* Najít poslední < */
+    int pos = s->top - 1;
+    while (pos >= 0 && s->items[pos].type != ITEM_MARKER) {
+        pos--;
+    }
+    if (pos < 0) {
+        return false;
+    }
+
+    int len = s->top - pos - 1;
+
+    /* E -> i */
+    if (len == 1) {
+        PrecItem *item = &s->items[pos + 1];
+
+        if (item->type != ITEM_TERMINAL || item->symbol != PREC_OPERAND) {
+            return false;
+        }
+
+        Node *node = malloc(sizeof(Node));
+        if (node == NULL) {
+            return false;
+        }
+
+        if (item->token.type == TT_Identifier) {
+            node->type = VariableReference;
+            node->variableReference.name = item->token.value;
+        } else {
+            node->type = Literal;
+            node->literal.value = item->token.value;
+
+            switch (item->token.type) {
+                case TT_L_Int:
+                    node->literal.type = Type_Int;
+                    break;
+                case TT_L_Double:
+                    node->literal.type = Type_Double;
+                    break;
+                case TT_L_String:
+                    node->literal.type = Type_String;
+                    break;
+                case TT_L_Unit:
+                    node->literal.type = Type_Unit;
+                    break;
+                default:
+                    free(node);
+                    return false;
+            }
+        }
+
+        PrecItem result = {0};
+        result.type = ITEM_NONTERMINAL;
+        result.node = node;
+
+        s->items[pos] = result;
+        s->top = pos + 1;
+        return true;
+    }
+
+    /* E -> - E */
+    if (len == 2) {
+        PrecItem *first = &s->items[pos + 1];
+        PrecItem *second = &s->items[pos + 2];
+
+        if (first->type == ITEM_TERMINAL &&
+            first->symbol == PREC_UNARY_MINUS &&
+            second->type == ITEM_NONTERMINAL) {
+
+            Node *node = malloc(sizeof(Node));
+            if (node == NULL) {
+                return false;
+            }
+
+            node->type = UnaryOperation;
+            node->unary.operator = TT_OP_Minus;
+            node->unary.operand = second->node;
+
+            if (first->token.value) {
+                string_free(first->token.value);
+            }
+
+            PrecItem result = {0};
+            result.type = ITEM_NONTERMINAL;
+            result.node = node;
+
+            s->items[pos] = result;
+            s->top = pos + 1;
+            return true;
+        }
+    }
+
+    if (len == 3) {
+        PrecItem *first = &s->items[pos + 1];
+        PrecItem *second = &s->items[pos + 2];
+        PrecItem *third = &s->items[pos + 3];
+
+        /* E -> (E) */
+        if (first->type == ITEM_TERMINAL &&
+            first->symbol == PREC_LPAREN &&
+            second->type == ITEM_NONTERMINAL &&
+            third->type == ITEM_TERMINAL &&
+            third->symbol == PREC_RPAREN) {
+
+            if (first->token.value) {
+                string_free(first->token.value);
+            }
+            if (third->token.value) {
+                string_free(third->token.value);
+            }
+
+            PrecItem result = {0};
+            result.type = ITEM_NONTERMINAL;
+            result.node = second->node;
+
+            s->items[pos] = result;
+            s->top = pos + 1;
+            return true;
+        }
+
+        /* E -> E op E */
+        if (first->type == ITEM_NONTERMINAL &&
+            second->type == ITEM_TERMINAL &&
+            (second->symbol == PREC_MUL_DIV ||
+             second->symbol == PREC_ADD_SUB ||
+             second->symbol == PREC_REL ||
+             second->symbol == PREC_EQ) &&
+            third->type == ITEM_NONTERMINAL) {
+
+            Node *node = malloc(sizeof(Node));
+            if (node == NULL) {
+                return false;
+            }
+
+            node->type = BinaryOperation;
+            node->binary.operator = second->token.type;
+            node->binary.left = first->node;
+            node->binary.right = third->node;
+
+            if (second->token.value) {
+                string_free(second->token.value);
+            }
+
+            PrecItem result = {0};
+            result.type = ITEM_NONTERMINAL;
+            result.node = node;
+
+            s->items[pos] = result;
+            s->top = pos + 1;
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -273,3 +426,4 @@ Node *parseExpression(Parser *parser)
         }
     }
 }
+

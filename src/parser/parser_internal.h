@@ -12,5 +12,6 @@ void freeParameter(void *item);
 
 Node *parseFunction(Parser *parser, bool isMain);
 Node *parseScope(Parser *parser);
+Node *parseExpression(Parser *parser);
 
 #endif
