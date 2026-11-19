@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdlib.h>
 
-static bool parseType(Parser *parser, DataType *type) {
+bool parseType(Parser *parser, DataType *type) {
     assert(parser != NULL);
     assert(type != NULL);
 

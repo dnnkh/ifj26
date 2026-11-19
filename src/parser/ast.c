@@ -13,7 +13,7 @@ void freeParameter(void *item) {
     free(parameter);
 }
 
-static void freeNodeItem(void *item) {
+void freeNodeItem(void *item) {
     assert(item != NULL);
 
     node_free(item);
