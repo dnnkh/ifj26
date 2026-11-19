@@ -124,6 +124,37 @@ static Node *parseAssignment(Parser *parser) {
     return node;
 }
 
+static Node *parseReturn(Parser *parser) {
+    assert(parser != NULL);
+
+    if (advance(parser)) {
+        return NULL;
+    }
+
+    Node *value = NULL;
+    if (parser->current.type != TT_Newline &&
+        parser->current.type != TT_EndOfFile &&
+        parser->current.type != TT_UnIndent &&
+        parser->current.type != TT_Semicolon
+    ) {
+        value = parseExpression(parser);
+        if (!value) {
+            return NULL;
+        }
+    }
+
+    Node *node = node_new(parser, Return);
+    if (!node) {
+        if (value) {
+            node_free(value);
+        }
+        return NULL;
+    }
+
+    node->returnStatement.value = value;
+    return node;
+}
+
 static Node *parseIf(Parser *parser) {
     assert(parser != NULL);
 
@@ -268,6 +299,8 @@ Node *parseStatement(Parser *parser) {
         node = parseVariableDeclaration(parser, parser->current.type == TT_K_var);
     } else if (parser->current.type == TT_Identifier && parser->next.type == TT_Assign) {
         node = parseAssignment(parser);
+    } else if (parser->current.type == TT_K_return) {
+        node = parseReturn(parser);
     } else if (parser->current.type == TT_K_if) {
         node = parseIf(parser);
     } else if (parser->current.type == TT_K_while) {

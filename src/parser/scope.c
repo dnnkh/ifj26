@@ -4,7 +4,6 @@
 
 static bool isUnsupportedStatement(TokenType type) {
     switch (type) {
-        case TT_K_return:
         case TT_K_for:
         case TT_K_def:
         case TT_K_match:
