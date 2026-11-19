@@ -6,10 +6,10 @@
 #include "dArray.h"
 #include "dString.h"
 #include "token.h"
-#include "symtable.h"
+#include "hashmap.h"
 
 typedef struct {
-    SymTable *keywords;
+    HashMap *keywords;
 
     bool reading;
 
