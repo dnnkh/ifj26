@@ -191,3 +191,47 @@ void scope_free(ScopeStack *s) {
     } 
     free(s); 
 }
+
+static bool add_builtin(Symtable *t, const char *name, DataType ret,
+    int count, DataType p1, DataType p2, DataType p3)
+{
+    SymbolData data;
+    data.kind = SYM_FUNCTION;
+    data.type = ret;
+    data.modifiable = false;
+    data.param_count = count;
+    data.param_types = NULL;
+
+    if (count > 0) {
+        data.param_types = malloc(count * sizeof(DataType));
+        if (data.param_types == NULL) {
+            return false;
+        }
+        DataType all[3] = {p1, p2, p3};
+        for (int i = 0; i < count; i++) {
+            data.param_types[i] = all[i];
+        }
+    }
+
+    if (!symtable_insert(t, name, data)) {
+        free(data.param_types);
+        return false;
+    }
+    return true;
+}
+
+/* vlozi do tabulky vsechny vestavene funkce IFJ26 */
+bool symtable_add_builtins(Symtable *t)
+{
+    if (!add_builtin(t, "subStr", TYPE_STRING, 3, TYPE_STRING, TYPE_INT, TYPE_INT)) return false;
+    if (!add_builtin(t, "readInt", TYPE_INT, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "print", TYPE_UNIT, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "readLine", TYPE_STRING, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "readDouble", TYPE_DOUBLE, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "toStr", TYPE_STRING, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "toInt", TYPE_INT, 1, TYPE_DOUBLE, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "strLength", TYPE_INT, 1, TYPE_STRING, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "ord", TYPE_INT, 2, TYPE_STRING, TYPE_INT, TYPE_UNKNOWN)) return false;
+   if (!add_builtin(t, "chr", TYPE_STRING, 1, TYPE_INT, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    return true;
+}

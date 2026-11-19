@@ -16,7 +16,8 @@ typedef enum {
     TYPE_STRING,
     TYPE_UNIT,
     TYPE_BOOLEAN,
-    TYPE_UNKNOWN
+    TYPE_UNKNOWN,
+    TYPE_ANY
 } DataType;
 
 /* druh symbolu */
@@ -74,5 +75,8 @@ SymbolData *scope_lookup(ScopeStack *s, const char *key);
 
 /* uvolni cely zasobnik vcetne vsech tabulek */
 void scope_free(ScopeStack *s);
+
+/* vlozi do tabulky vsechny vestavene funkce IFJ26 */
+bool symtable_add_builtins(Symtable *t);
 
 #endif
