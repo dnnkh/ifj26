@@ -124,6 +124,83 @@ static Node *parseAssignment(Parser *parser) {
     return node;
 }
 
+static Node *parseIf(Parser *parser) {
+    assert(parser != NULL);
+
+    if (advance(parser)) {
+        return NULL;
+    }
+
+    Node *condition = parseExpression(parser);
+    if (!condition) {
+        return NULL;
+    }
+
+    if (parser->current.type != TT_K_then) {
+        reportAndRecover(parser, "Expected 'then' in the if statement.");
+        node_free(condition);
+        return NULL;
+    }
+
+    if (advance(parser)) {
+        node_free(condition);
+        return NULL;
+    }
+
+    if (parser->current.type != TT_Newline) {
+        reportAndRecover(parser, "Expected an indented block after 'then'.");
+        node_free(condition);
+        return NULL;
+    }
+
+    Node *thenBody = parseScope(parser);
+    if (!thenBody) {
+        node_free(condition);
+        return NULL;
+    }
+
+    if (parser->current.type != TT_K_else) {
+        reportAndRecover(parser, "Expected 'else' in the if statement.");
+        node_free(thenBody);
+        node_free(condition);
+        return NULL;
+    }
+
+    if (advance(parser)) {
+        node_free(thenBody);
+        node_free(condition);
+        return NULL;
+    }
+
+    if (parser->current.type != TT_Newline) {
+        reportAndRecover(parser, "Expected an indented block after 'else'.");
+        node_free(thenBody);
+        node_free(condition);
+        return NULL;
+    }
+
+    Node *elseBody = parseScope(parser);
+    if (!elseBody) {
+        node_free(thenBody);
+        node_free(condition);
+        return NULL;
+    }
+
+    Node *node = node_new(parser, If);
+    if (!node) {
+        node_free(condition);
+        node_free(thenBody);
+        node_free(elseBody);
+        return NULL;
+    }
+
+    node->ifStatement.condition = condition;
+    node->ifStatement.thenBody = thenBody;
+    node->ifStatement.elseBody = elseBody;
+    node->ifStatement.isExpression = false;
+    return node;
+}
+
 static Node *parseWhile(Parser *parser) {
     assert(parser != NULL);
 
@@ -191,6 +268,8 @@ Node *parseStatement(Parser *parser) {
         node = parseVariableDeclaration(parser, parser->current.type == TT_K_var);
     } else if (parser->current.type == TT_Identifier && parser->next.type == TT_Assign) {
         node = parseAssignment(parser);
+    } else if (parser->current.type == TT_K_if) {
+        node = parseIf(parser);
     } else if (parser->current.type == TT_K_while) {
         node = parseWhile(parser);
     } else {
@@ -201,7 +280,7 @@ Node *parseStatement(Parser *parser) {
         return NULL;
     }
 
-    bool isBlock = node->type == While;
+    bool isBlock = node->type == If || node->type == While;
     bool hadSemicolon = false;
     while (parser->current.type == TT_Semicolon) {
         hadSemicolon = true;
