@@ -329,6 +329,14 @@ static bool reduce(PrecStack *s)
 
     return false;
 }
+/* Hlášení syntaktické chyby */
+static void report_error(Parser *parser, char *message)
+{
+    if (reportSyntaxError(parser, message)) {
+        return;
+    }
+    recoverToNewline(parser);
+}
 
 /* Zpracování volání funkce uvnitř výrazu */
 static Node *parse_call(Parser *parser)
@@ -347,11 +355,20 @@ static Node *parse_call(Parser *parser)
         goto error;
     }
 
-    if (advance(parser)) {              // na '('
+    if (advance(parser)) {              // na '(' nebo '()'
         goto error;
     }
 
+    if (parser->current.type == TT_L_Unit) {
+        if (advance(parser)) {
+            goto error;
+        }
+
+        return node;
+    }
+
     if (parser->current.type != TT_LeftParenthesis) {
+        report_error(parser, "Expected '(' in the function call.");
         goto error;
     }
 
@@ -383,6 +400,7 @@ static Node *parse_call(Parser *parser)
     }
 
     if (parser->current.type != TT_RightParenthesis) {
+        report_error(parser, "Expected ')' in the function call.");
         goto error;
     }
 
@@ -403,6 +421,7 @@ Node *parseExpression(Parser *parser)
     PrecStack stack;
     stack_init(&stack);
     int depth = 0;
+     char *message = NULL;
 
     while (true)
     {
@@ -437,7 +456,8 @@ Node *parseExpression(Parser *parser)
                 /* volání funkce: identifikátor za kterým následuje '(' */
                 if (b == PREC_OPERAND &&
                     parser->current.type == TT_Identifier &&
-                    parser->next.type == TT_LeftParenthesis) {
+                    (parser->next.type == TT_LeftParenthesis || 
+                    parser->next.type == TT_L_Unit)) {
 
                     Node *call = parse_call(parser);
                     if (call == NULL) {
@@ -506,6 +526,7 @@ Node *parseExpression(Parser *parser)
             case PREC_REDUCE:
             {
                 if (!reduce(&stack)) {
+                    message = "Invalid expression.";
                     goto error;
                 }
 
@@ -520,15 +541,22 @@ Node *parseExpression(Parser *parser)
                     return stack.items[1].node;
                 }
 
+                message = "Incomplete expression.";
                 goto error;
             }
 
             case PREC_ERROR:
+                message = "Unexpected token in expression.";
                 goto error;
         }
     }
 
     error:
     stack_free(&stack);
+
+    if (message != NULL) {
+        report_error(parser, message);
+    }
+
     return NULL;
 }
