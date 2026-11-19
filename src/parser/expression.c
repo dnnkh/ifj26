@@ -157,6 +157,20 @@ static bool stack_insert_marker(PrecStack *s)
     return true;
 }
 
+/* Uvolní všechny prvky zásobníku (při chybě) */
+static void stack_free(PrecStack *s)
+{
+    for (int i = 0; i < s->top; i++) {
+        if (s->items[i].type == ITEM_NONTERMINAL) {
+            node_free(s->items[i].node);
+        } else if (s->items[i].type == ITEM_TERMINAL && 
+            s->items[i].token.value != NULL) {
+            string_free(s->items[i].token.value);
+        }
+    }
+    s->top = 0;
+}
+
 /* Redukce handle na zásobníku podle pravidel:
  *   E -> i,  E -> -E,  E -> (E),  E -> E op E */
 static bool reduce(PrecStack *s)
@@ -378,7 +392,7 @@ static Node *parse_call(Parser *parser)
 
     return node;
 
-error:
+    error:
     node_free(node);
     return NULL;
 }
@@ -405,7 +419,7 @@ Node *parseExpression(Parser *parser)
 
         PrecItem *a = stack_top_terminal(&stack);
         if (a == NULL) {
-            return NULL;
+            goto error;
         }
 
         PrecSymbol b = get_symbol(parser->current, expect_operand);
@@ -427,7 +441,7 @@ Node *parseExpression(Parser *parser)
 
                     Node *call = parse_call(parser);
                     if (call == NULL) {
-                        return NULL;
+                        goto error;
                     }
 
                     PrecItem item = {0};
@@ -436,14 +450,14 @@ Node *parseExpression(Parser *parser)
 
                     if (!stack_push(&stack, item)) {
                         node_free(call);
-                        return NULL;
+                        goto error;
                     }
 
                     break;
                 }
 
                 if (!stack_insert_marker(&stack)) {
-                    return NULL;
+                    goto error;
                 }
 
                 PrecItem item = {0};
@@ -453,7 +467,7 @@ Node *parseExpression(Parser *parser)
                 parser->current.value = NULL;
 
                 if (!stack_push(&stack, item)) {
-                    return NULL;
+                    goto error;
                 }
 
                 if (b == PREC_LPAREN) {
@@ -461,7 +475,7 @@ Node *parseExpression(Parser *parser)
                 }
 
                 if (advance(parser)) {
-                    return NULL;
+                    goto error;
                 }
 
                 break;
@@ -475,7 +489,7 @@ Node *parseExpression(Parser *parser)
                 parser->current.value = NULL;
 
                 if (!stack_push(&stack, item)) {
-                    return NULL;
+                    goto error;
                 }
 
                 if (b == PREC_RPAREN) {
@@ -483,7 +497,7 @@ Node *parseExpression(Parser *parser)
                 }
 
                 if (advance(parser)) {
-                    return NULL;
+                    goto error;
                 }
 
                 break;
@@ -492,7 +506,7 @@ Node *parseExpression(Parser *parser)
             case PREC_REDUCE:
             {
                 if (!reduce(&stack)) {
-                    return NULL;
+                    goto error;
                 }
 
                 break;
@@ -506,11 +520,15 @@ Node *parseExpression(Parser *parser)
                     return stack.items[1].node;
                 }
 
-                return NULL;
+                goto error;
             }
 
             case PREC_ERROR:
-                return NULL;
+                goto error;
         }
     }
+
+    error:
+    stack_free(&stack);
+    return NULL;
 }
