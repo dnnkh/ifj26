@@ -157,15 +157,16 @@ Node *parseFunction(Parser *parser, bool isMain) {
         return NULL;
     }
 
-    Node *function = malloc(sizeof(Node));
+    Node *function = node_new(parser, FunctionDeclaration);
     if (!function) {
-        reportInternalError(parser, "Out of memory.");
         return NULL;
     }
 
-    function->type = FunctionDeclaration;
+    function->function.name = NULL;
+    function->function.parameters = NULL;
     function->function.hasReturnType = false;
     function->function.returnType = Type_Int;
+    function->function.isMain = isMain;
     function->function.body = NULL;
 
     function->function.name = string_copy(parser->current.value);
@@ -174,7 +175,6 @@ Node *parseFunction(Parser *parser, bool isMain) {
         node_free(function);
         return NULL;
     }
-    function->function.isMain = isMain;
 
     if (advance(parser)) {
         node_free(function);

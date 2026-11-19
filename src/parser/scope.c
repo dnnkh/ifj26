@@ -1,7 +1,6 @@
 #include "parser_internal.h"
 
 #include <assert.h>
-#include <stdlib.h>
 
 static bool isUnsupportedStatement(TokenType type) {
     switch (type) {
@@ -83,17 +82,15 @@ static bool parseScopeItem(Parser *parser, Node *scope) {
 Node *parseScope(Parser *parser) {
     assert(parser != NULL);
 
-    Node *scope = malloc(sizeof(Node));
+    Node *scope = node_new(parser, Scope);
     if (!scope) {
-        reportInternalError(parser, "Out of memory.");
         return NULL;
     }
 
-    scope->type = Scope;
     scope->scope.statements = array_new(8);
     if (!scope->scope.statements) {
         reportInternalError(parser, "Out of memory.");
-        free(scope);
+        node_free(scope);
         return NULL;
     }
 

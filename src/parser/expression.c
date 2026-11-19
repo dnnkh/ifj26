@@ -1,20 +1,6 @@
 #include "parser_internal.h"
 
 #include <assert.h>
-#include <stdlib.h>
-
-static Node *newNode(Parser *parser, NodeType type) {
-    assert(parser != NULL);
-
-    Node *node = malloc(sizeof(Node));
-    if (!node) {
-        reportInternalError(parser, "Out of memory.");
-        return NULL;
-    }
-
-    node->type = type;
-    return node;
-}
 
 static void reportAndRecover(Parser *parser, char *message) {
     assert(parser != NULL);
@@ -40,7 +26,7 @@ static Node *makeLiteral(Parser *parser, DataType type) {
         return NULL;
     }
 
-    Node *node = newNode(parser, Literal);
+    Node *node = node_new(parser, Literal);
     if (!node) {
         string_free(value);
         return NULL;
@@ -77,7 +63,7 @@ static Node *parseFunctionCall(Parser *parser) {
             return NULL;
         }
 
-        Node *node = newNode(parser, FunctionCall);
+        Node *node = node_new(parser, FunctionCall);
         if (!node) {
             array_free(arguments, freeNodeItem);
             string_free(name);
@@ -150,7 +136,7 @@ static Node *parseFunctionCall(Parser *parser) {
         return NULL;
     }
 
-    Node *node = newNode(parser, FunctionCall);
+    Node *node = node_new(parser, FunctionCall);
     if (!node) {
         array_free(arguments, freeNodeItem);
         string_free(name);
@@ -176,7 +162,7 @@ static Node *parsePrimary(Parser *parser) {
             return makeLiteral(parser, Type_String);
 
         case TT_L_Unit: {
-            Node *node = newNode(parser, Literal);
+            Node *node = node_new(parser, Literal);
             if (!node) {
                 return NULL;
             }
@@ -207,7 +193,7 @@ static Node *parsePrimary(Parser *parser) {
                 return NULL;
             }
 
-            Node *node = newNode(parser, VariableReference);
+            Node *node = node_new(parser, VariableReference);
             if (!node) {
                 string_free(name);
                 return NULL;
@@ -266,7 +252,7 @@ static Node *parseUnary(Parser *parser) {
         return NULL;
     }
 
-    Node *node = newNode(parser, UnaryOperation);
+    Node *node = node_new(parser, UnaryOperation);
     if (!node) {
         node_free(operand);
         return NULL;
@@ -274,24 +260,6 @@ static Node *parseUnary(Parser *parser) {
 
     node->unary.operator = type;
     node->unary.operand = operand;
-    return node;
-}
-
-static Node *makeBinary(Parser *parser, TokenType type, Node *left, Node *right) {
-    assert(parser != NULL);
-    assert(left != NULL);
-    assert(right != NULL);
-
-    Node *node = newNode(parser, BinaryOperation);
-    if (!node) {
-        node_free(left);
-        node_free(right);
-        return NULL;
-    }
-
-    node->binary.operator = type;
-    node->binary.left = left;
-    node->binary.right = right;
     return node;
 }
 
@@ -317,8 +285,9 @@ static Node *parseMultiplicative(Parser *parser) {
             return NULL;
         }
 
-        left = makeBinary(parser, type, left, right);
+        left = node_newOperator(left, right, type);
         if (!left) {
+            reportInternalError(parser, "Out of memory.");
             return NULL;
         }
     }
@@ -348,8 +317,9 @@ static Node *parseAdditive(Parser *parser) {
             return NULL;
         }
 
-        left = makeBinary(parser, type, left, right);
+        left = node_newOperator(left, right, type);
         if (!left) {
+            reportInternalError(parser, "Out of memory.");
             return NULL;
         }
     }
@@ -383,8 +353,9 @@ static Node *parseRelational(Parser *parser) {
             return NULL;
         }
 
-        left = makeBinary(parser, type, left, right);
+        left = node_newOperator(left, right, type);
         if (!left) {
+            reportInternalError(parser, "Out of memory.");
             return NULL;
         }
     }
@@ -414,8 +385,9 @@ static Node *parseEquality(Parser *parser) {
             return NULL;
         }
 
-        left = makeBinary(parser, type, left, right);
+        left = node_newOperator(left, right, type);
         if (!left) {
+            reportInternalError(parser, "Out of memory.");
             return NULL;
         }
     }

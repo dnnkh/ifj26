@@ -1,20 +1,6 @@
 #include "parser_internal.h"
 
 #include <assert.h>
-#include <stdlib.h>
-
-static Node *newNode(Parser *parser, NodeType type) {
-    assert(parser != NULL);
-
-    Node *node = malloc(sizeof(Node));
-    if (!node) {
-        reportInternalError(parser, "Out of memory.");
-        return NULL;
-    }
-
-    node->type = type;
-    return node;
-}
 
 static void reportAndRecover(Parser *parser, char *message) {
     assert(parser != NULL);
@@ -81,7 +67,7 @@ static Node *parseVariableDeclaration(Parser *parser, bool isMutable) {
         return NULL;
     }
 
-    Node *node = newNode(parser, VariableDeclaration);
+    Node *node = node_new(parser, VariableDeclaration);
     if (!node) {
         string_free(name);
         node_free(initializer);
@@ -126,7 +112,7 @@ static Node *parseAssignment(Parser *parser) {
         return NULL;
     }
 
-    Node *node = newNode(parser, Assignment);
+    Node *node = node_new(parser, Assignment);
     if (!node) {
         string_free(name);
         node_free(value);
@@ -146,7 +132,7 @@ static Node *parseExpressionStatement(Parser *parser) {
         return NULL;
     }
 
-    Node *node = newNode(parser, ExpressionStatement);
+    Node *node = node_new(parser, ExpressionStatement);
     if (!node) {
         node_free(expression);
         return NULL;

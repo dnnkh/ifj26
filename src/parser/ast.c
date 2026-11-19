@@ -3,6 +3,37 @@
 #include <assert.h>
 #include <stdlib.h>
 
+Node *node_new(Parser *parser, NodeType type) {
+    assert(parser != NULL);
+
+    Node *node = malloc(sizeof(Node));
+    if (!node) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    node->type = type;
+    return node;
+}
+
+Node *node_newOperator(Node *left, Node *right, TokenType operator) {
+    assert(left != NULL);
+    assert(right != NULL);
+
+    Node *node = malloc(sizeof(Node));
+    if (!node) {
+        node_free(left);
+        node_free(right);
+        return NULL;
+    }
+
+    node->type = BinaryOperation;
+    node->binary.operator = operator;
+    node->binary.left = left;
+    node->binary.right = right;
+    return node;
+}
+
 void freeParameter(void *item) {
     assert(item != NULL);
 

@@ -10,6 +10,9 @@ bool reportInternalError(Parser *parser, char *message);
 bool recoverToNewline(Parser *parser);
 String *copyTokenValue(Parser *parser, Token *token);
 
+Node *node_new(Parser *parser, NodeType type);
+Node *node_newOperator(Node *left, Node *right, TokenType operator);
+
 void freeParameter(void *item);
 void freeNodeItem(void *item);
 
