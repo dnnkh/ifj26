@@ -20,9 +20,6 @@ bool parseType(Parser *parser, DataType *type) {
         case TT_K_Unit:
             *type = Type_Unit;
             break;
-        case TT_K_Boolean:
-            *type = Type_Boolean;
-            break;
         default:
             reportSyntaxError(parser, "Expected a type.");
             recoverToNewline(parser);
@@ -119,9 +116,19 @@ static Array *parseParameters(Parser *parser) {
         }
 
         if (parser->current.type == TT_Comma) {
+            size_t commaRow = parser->current.row;
             if (advance(parser)) {
                 array_free(parameters, freeParameter);
                 return NULL;
+            }
+
+            if (parser->current.type == TT_RightParenthesis) {
+                if (parser->current.row <= commaRow) {
+                    reportSyntaxError(parser, "A trailing comma must be followed by a newline before ')'.");
+                    array_free(parameters, freeParameter);
+                    return NULL;
+                }
+                break;
             }
             continue;
         }
@@ -214,7 +221,11 @@ Node *parseFunction(Parser *parser, bool isMain) {
         return NULL;
     }
 
-    function->function.body = parseScope(parser);
+    if (parser->current.type == TT_Newline) {
+        function->function.body = parseScope(parser);
+    } else {
+        function->function.body = parseExpressionBody(parser);
+    }
     if (!function->function.body) {
         node_free(function);
         return NULL;

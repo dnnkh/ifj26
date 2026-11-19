@@ -162,7 +162,7 @@ static Node *parseIf(Parser *parser) {
         return NULL;
     }
 
-    Node *condition = parseExpression(parser);
+    Node *condition = parseCondition(parser);
     if (!condition) {
         return NULL;
     }
@@ -239,7 +239,7 @@ static Node *parseWhile(Parser *parser) {
         return NULL;
     }
 
-    Node *condition = parseExpression(parser);
+    Node *condition = parseCondition(parser);
     if (!condition) {
         return NULL;
     }
@@ -251,6 +251,12 @@ static Node *parseWhile(Parser *parser) {
     }
 
     if (advance(parser)) {
+        node_free(condition);
+        return NULL;
+    }
+
+    if (parser->current.type != TT_Newline) {
+        reportAndRecover(parser, "Expected an indented block after 'do'.");
         node_free(condition);
         return NULL;
     }
@@ -291,8 +297,35 @@ static Node *parseExpressionStatement(Parser *parser) {
     return node;
 }
 
+static bool isLeadingOperator(TokenType type) {
+    switch (type) {
+        case TT_Assign:
+        case TT_Colon:
+        case TT_Comma:
+        case TT_OP_Plus:
+        case TT_OP_Minus:
+        case TT_OP_Star:
+        case TT_OP_Backslash:
+        case TT_OP_Lower:
+        case TT_OP_LowerEqual:
+        case TT_OP_Greater:
+        case TT_OP_GreaterEqual:
+        case TT_OP_Equal:
+        case TT_OP_NotEqual:
+        case TT_ExclamationMark:
+            return true;
+        default:
+            return false;
+    }
+}
+
 Node *parseStatement(Parser *parser) {
     assert(parser != NULL);
+
+    if (isLeadingOperator(parser->current.type)) {
+        reportAndRecover(parser, "A statement cannot start with an operator.");
+        return NULL;
+    }
 
     Node *node = NULL;
     if (parser->current.type == TT_K_val || parser->current.type == TT_K_var) {

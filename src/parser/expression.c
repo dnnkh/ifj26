@@ -111,10 +111,21 @@ static Node *parseFunctionCall(Parser *parser) {
             }
 
             if (parser->current.type == TT_Comma) {
+                size_t commaRow = parser->current.row;
                 if (advance(parser)) {
                     array_free(arguments, freeNodeItem);
                     string_free(name);
                     return NULL;
+                }
+
+                if (parser->current.type == TT_RightParenthesis) {
+                    if (parser->current.row <= commaRow) {
+                        reportSyntaxError(parser, "A trailing comma must be followed by a newline before ')'.");
+                        array_free(arguments, freeNodeItem);
+                        string_free(name);
+                        return NULL;
+                    }
+                    break;
                 }
                 continue;
             }
@@ -239,7 +250,7 @@ static Node *parseUnary(Parser *parser) {
     assert(parser != NULL);
 
     TokenType type = parser->current.type;
-    if (type != TT_OP_Plus && type != TT_OP_Minus && type != TT_ExclamationMark) {
+    if (type != TT_OP_Plus && type != TT_OP_Minus) {
         return parsePrimary(parser);
     }
 
@@ -327,6 +338,20 @@ static Node *parseAdditive(Parser *parser) {
     return left;
 }
 
+static bool isComparisonOperator(TokenType type) {
+    switch (type) {
+        case TT_OP_Lower:
+        case TT_OP_LowerEqual:
+        case TT_OP_Greater:
+        case TT_OP_GreaterEqual:
+        case TT_OP_Equal:
+        case TT_OP_NotEqual:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static Node *parseRelational(Parser *parser) {
     assert(parser != NULL);
 
@@ -335,32 +360,40 @@ static Node *parseRelational(Parser *parser) {
         return NULL;
     }
 
-    while (parser->current.type == TT_OP_Lower ||
-           parser->current.type == TT_OP_LowerEqual ||
-           parser->current.type == TT_OP_Greater ||
-           parser->current.type == TT_OP_GreaterEqual
+    if (parser->current.type != TT_OP_Lower &&
+        parser->current.type != TT_OP_LowerEqual &&
+        parser->current.type != TT_OP_Greater &&
+        parser->current.type != TT_OP_GreaterEqual
     ) {
-        TokenType type = parser->current.type;
-
-        if (advance(parser)) {
-            node_free(left);
-            return NULL;
-        }
-
-        Node *right = parseAdditive(parser);
-        if (!right) {
-            node_free(left);
-            return NULL;
-        }
-
-        left = node_newOperator(left, right, type);
-        if (!left) {
-            reportInternalError(parser, "Out of memory.");
-            return NULL;
-        }
+        return left;
     }
 
-    return left;
+    TokenType type = parser->current.type;
+
+    if (advance(parser)) {
+        node_free(left);
+        return NULL;
+    }
+
+    Node *right = parseAdditive(parser);
+    if (!right) {
+        node_free(left);
+        return NULL;
+    }
+
+    Node *node = node_newOperator(left, right, type);
+    if (!node) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    if (isComparisonOperator(parser->current.type)) {
+        reportSyntaxError(parser, "Chained comparison operators are not allowed.");
+        node_free(node);
+        return NULL;
+    }
+
+    return node;
 }
 
 static Node *parseEquality(Parser *parser) {
@@ -371,32 +404,57 @@ static Node *parseEquality(Parser *parser) {
         return NULL;
     }
 
-    while (parser->current.type == TT_OP_Equal || parser->current.type == TT_OP_NotEqual) {
-        TokenType type = parser->current.type;
-
-        if (advance(parser)) {
-            node_free(left);
-            return NULL;
-        }
-
-        Node *right = parseRelational(parser);
-        if (!right) {
-            node_free(left);
-            return NULL;
-        }
-
-        left = node_newOperator(left, right, type);
-        if (!left) {
-            reportInternalError(parser, "Out of memory.");
-            return NULL;
-        }
+    if (parser->current.type != TT_OP_Equal && parser->current.type != TT_OP_NotEqual) {
+        return left;
     }
 
-    return left;
+    TokenType type = parser->current.type;
+
+    if (advance(parser)) {
+        node_free(left);
+        return NULL;
+    }
+
+    Node *right = parseRelational(parser);
+    if (!right) {
+        node_free(left);
+        return NULL;
+    }
+
+    Node *node = node_newOperator(left, right, type);
+    if (!node) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    if (isComparisonOperator(parser->current.type)) {
+        reportSyntaxError(parser, "Chained comparison operators are not allowed.");
+        node_free(node);
+        return NULL;
+    }
+
+    return node;
 }
 
 Node *parseExpression(Parser *parser) {
     assert(parser != NULL);
 
     return parseEquality(parser);
+}
+
+Node *parseCondition(Parser *parser) {
+    assert(parser != NULL);
+
+    Node *condition = parseExpression(parser);
+    if (!condition) {
+        return NULL;
+    }
+
+    if (condition->type != BinaryOperation || !isComparisonOperator(condition->binary.operator)) {
+        reportSyntaxError(parser, "Expected a relational expression in the condition.");
+        node_free(condition);
+        return NULL;
+    }
+
+    return condition;
 }
