@@ -124,6 +124,47 @@ static Node *parseAssignment(Parser *parser) {
     return node;
 }
 
+static Node *parseWhile(Parser *parser) {
+    assert(parser != NULL);
+
+    if (advance(parser)) {
+        return NULL;
+    }
+
+    Node *condition = parseExpression(parser);
+    if (!condition) {
+        return NULL;
+    }
+
+    if (parser->current.type != TT_K_do) {
+        reportAndRecover(parser, "Expected 'do' in the while statement.");
+        node_free(condition);
+        return NULL;
+    }
+
+    if (advance(parser)) {
+        node_free(condition);
+        return NULL;
+    }
+
+    Node *body = parseScope(parser);
+    if (!body) {
+        node_free(condition);
+        return NULL;
+    }
+
+    Node *node = node_new(parser, While);
+    if (!node) {
+        node_free(condition);
+        node_free(body);
+        return NULL;
+    }
+
+    node->whileStatement.condition = condition;
+    node->whileStatement.body = body;
+    return node;
+}
+
 static Node *parseExpressionStatement(Parser *parser) {
     assert(parser != NULL);
 
@@ -150,6 +191,8 @@ Node *parseStatement(Parser *parser) {
         node = parseVariableDeclaration(parser, parser->current.type == TT_K_var);
     } else if (parser->current.type == TT_Identifier && parser->next.type == TT_Assign) {
         node = parseAssignment(parser);
+    } else if (parser->current.type == TT_K_while) {
+        node = parseWhile(parser);
     } else {
         node = parseExpressionStatement(parser);
     }
@@ -158,6 +201,7 @@ Node *parseStatement(Parser *parser) {
         return NULL;
     }
 
+    bool isBlock = node->type == While;
     bool hadSemicolon = false;
     while (parser->current.type == TT_Semicolon) {
         hadSemicolon = true;
@@ -167,7 +211,8 @@ Node *parseStatement(Parser *parser) {
         }
     }
 
-    if (!hadSemicolon &&
+    if (!isBlock &&
+        !hadSemicolon &&
         parser->current.type != TT_Newline &&
         parser->current.type != TT_EndOfFile &&
         parser->current.type != TT_UnIndent
