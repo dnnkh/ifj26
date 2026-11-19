@@ -61,7 +61,9 @@ static bool recordError(Parser *parser, ParserResult error, size_t row, size_t c
     return error == ParserResult_InternalError || parser->errorCount >= parser->maxErrors;
 }
 
-static bool parserShouldStop(Parser *parser) {
+bool parserShouldStop(Parser *parser) {
+    assert(parser != NULL);
+
     return parser->result == ParserResult_InternalError || parser->errorCount >= parser->maxErrors;
 }
 
@@ -217,6 +219,24 @@ bool reportSyntaxError(Parser *parser, char *message) {
 bool reportInternalError(Parser *parser, char *message) {
     recordError(parser, ParserResult_InternalError, parser->current.row, parser->current.column, message);
     return true;
+}
+
+String *copyTokenValue(Parser *parser, Token *token) {
+    assert(parser != NULL);
+    assert(token != NULL);
+
+    if (!token->value) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    String *value = string_copy(token->value);
+    if (!value) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    return value;
 }
 
 bool recoverToNewline(Parser *parser) {

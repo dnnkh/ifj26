@@ -1,8 +1,42 @@
 #include "parser_internal.h"
 
+#include <assert.h>
 #include <stdlib.h>
 
+Node *node_new(Parser *parser, NodeType type) {
+    assert(parser != NULL);
+
+    Node *node = malloc(sizeof(Node));
+    if (!node) {
+        reportInternalError(parser, "Out of memory.");
+        return NULL;
+    }
+
+    node->type = type;
+    return node;
+}
+
+Node *node_newOperator(Node *left, Node *right, TokenType operator) {
+    assert(left != NULL);
+    assert(right != NULL);
+
+    Node *node = malloc(sizeof(Node));
+    if (!node) {
+        node_free(left);
+        node_free(right);
+        return NULL;
+    }
+
+    node->type = BinaryOperation;
+    node->binary.operator = operator;
+    node->binary.left = left;
+    node->binary.right = right;
+    return node;
+}
+
 void freeParameter(void *item) {
+    assert(item != NULL);
+
     Parameter *parameter = item;
     if (parameter->name) {
         string_free(parameter->name);
@@ -10,19 +44,31 @@ void freeParameter(void *item) {
     free(parameter);
 }
 
-static void freeNodeItem(void *item) {
+void freeNodeItem(void *item) {
+    assert(item != NULL);
+
     node_free(item);
 }
 
 static void freeMatchCase(void *item) {
+    assert(item != NULL);
+
     MatchCase *matchCase = item;
-    node_free(matchCase->pattern);
-    node_free(matchCase->guard);
-    node_free(matchCase->body);
+    if (matchCase->pattern) {
+        node_free(matchCase->pattern);
+    }
+    if (matchCase->guard) {
+        node_free(matchCase->guard);
+    }
+    if (matchCase->body) {
+        node_free(matchCase->body);
+    }
     free(matchCase);
 }
 
 static void freeDataClassField(void *item) {
+    assert(item != NULL);
+
     DataClassField *field = item;
     if (field->name) {
         string_free(field->name);
@@ -31,9 +77,7 @@ static void freeDataClassField(void *item) {
 }
 
 void node_clear(Node *node) {
-    if (!node) {
-        return;
-    }
+    assert(node != NULL);
 
     switch (node->type) {
         case Scope:
@@ -49,53 +93,81 @@ void node_clear(Node *node) {
             if (node->function.parameters) {
                 array_free(node->function.parameters, freeParameter);
             }
-            node_free(node->function.body);
+            if (node->function.body) {
+                node_free(node->function.body);
+            }
             break;
 
         case VariableDeclaration:
             if (node->variable.name) {
                 string_free(node->variable.name);
             }
-            node_free(node->variable.initializer);
+            if (node->variable.initializer) {
+                node_free(node->variable.initializer);
+            }
             break;
 
         case Assignment:
             if (node->assignment.name) {
                 string_free(node->assignment.name);
             }
-            node_free(node->assignment.value);
+            if (node->assignment.value) {
+                node_free(node->assignment.value);
+            }
             break;
 
         case ExpressionStatement:
-            node_free(node->expressionStatement.expression);
+            if (node->expressionStatement.expression) {
+                node_free(node->expressionStatement.expression);
+            }
             break;
 
         case Return:
-            node_free(node->returnStatement.value);
+            if (node->returnStatement.value) {
+                node_free(node->returnStatement.value);
+            }
             break;
 
         case If:
-            node_free(node->ifStatement.condition);
-            node_free(node->ifStatement.thenBody);
-            node_free(node->ifStatement.elseBody);
+            if (node->ifStatement.condition) {
+                node_free(node->ifStatement.condition);
+            }
+            if (node->ifStatement.thenBody) {
+                node_free(node->ifStatement.thenBody);
+            }
+            if (node->ifStatement.elseBody) {
+                node_free(node->ifStatement.elseBody);
+            }
             break;
 
         case While:
-            node_free(node->whileStatement.condition);
-            node_free(node->whileStatement.body);
+            if (node->whileStatement.condition) {
+                node_free(node->whileStatement.condition);
+            }
+            if (node->whileStatement.body) {
+                node_free(node->whileStatement.body);
+            }
             break;
 
         case For:
             if (node->forStatement.variable) {
                 string_free(node->forStatement.variable);
             }
-            node_free(node->forStatement.from);
-            node_free(node->forStatement.to);
-            node_free(node->forStatement.step);
+            if (node->forStatement.from) {
+                node_free(node->forStatement.from);
+            }
+            if (node->forStatement.to) {
+                node_free(node->forStatement.to);
+            }
+            if (node->forStatement.step) {
+                node_free(node->forStatement.step);
+            }
             if (node->forStatement.guards) {
                 array_free(node->forStatement.guards, freeNodeItem);
             }
-            node_free(node->forStatement.body);
+            if (node->forStatement.body) {
+                node_free(node->forStatement.body);
+            }
             break;
 
         case Literal:
@@ -120,24 +192,36 @@ void node_clear(Node *node) {
             break;
 
         case UnaryOperation:
-            node_free(node->unary.operand);
+            if (node->unary.operand) {
+                node_free(node->unary.operand);
+            }
             break;
 
         case BinaryOperation:
-            node_free(node->binary.left);
-            node_free(node->binary.right);
+            if (node->binary.left) {
+                node_free(node->binary.left);
+            }
+            if (node->binary.right) {
+                node_free(node->binary.right);
+            }
             break;
 
         case FieldAccess:
-            node_free(node->fieldAccess.object);
+            if (node->fieldAccess.object) {
+                node_free(node->fieldAccess.object);
+            }
             if (node->fieldAccess.field) {
                 string_free(node->fieldAccess.field);
             }
             break;
 
         case IndexAccess:
-            node_free(node->indexAccess.object);
-            node_free(node->indexAccess.index);
+            if (node->indexAccess.object) {
+                node_free(node->indexAccess.object);
+            }
+            if (node->indexAccess.index) {
+                node_free(node->indexAccess.index);
+            }
             break;
 
         case ListLiteral:
@@ -150,11 +234,15 @@ void node_clear(Node *node) {
             if (node->lambda.parameters) {
                 array_free(node->lambda.parameters, freeParameter);
             }
-            node_free(node->lambda.body);
+            if (node->lambda.body) {
+                node_free(node->lambda.body);
+            }
             break;
 
         case Match:
-            node_free(node->match.subject);
+            if (node->match.subject) {
+                node_free(node->match.subject);
+            }
             if (node->match.cases) {
                 array_free(node->match.cases, freeMatchCase);
             }
@@ -172,18 +260,14 @@ void node_clear(Node *node) {
 }
 
 void node_free(Node *node) {
-    if (!node) {
-        return;
-    }
+    assert(node != NULL);
 
     node_clear(node);
     free(node);
 }
 
 void program_clear(Program *program) {
-    if (!program) {
-        return;
-    }
+    assert(program != NULL);
 
     node_clear(&program->globalScope);
 }

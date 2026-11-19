@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include "dArray.h"
 #include "dString.h"
-#include "symtable.h"
+#include "hashmap.h"
 
 #define IS_DIGIT(ch) ((ch) >= '0' && (ch) <= '9')
 #define IS_UPPER(ch) ((ch) >= 'A' && (ch) <= 'Z')
@@ -37,14 +37,14 @@ static const TokenType keywordTypes[] = {
 static bool initKeywordsTable(Scanner *scanner) {
     assert(scanner != NULL);
 
-    scanner->keywords = symtable_new();
+    scanner->keywords = hashmap_new();
     if (!scanner->keywords) {
         return false;
     }
 
     for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
-        if (!symtable_insert(scanner->keywords, keywords[i], (void *)keywordTypes[i])) {
-            symtable_free(scanner->keywords);
+        if (!hashmap_insert(scanner->keywords, keywords[i], (void *)keywordTypes[i])) {
+            hashmap_free(scanner->keywords);
             return false;
         }
     }
@@ -569,7 +569,7 @@ static char *collectIdentifier(Scanner *scanner, Token *token) {
         return errorToken(scanner, token, TT_Error, scanner->word, "Invalid identifier.", false);
     }
 
-    TokenType keywordType = (TokenType)symtable_get(scanner->keywords, scanner->word->string);
+    TokenType keywordType = (TokenType)hashmap_get(scanner->keywords, scanner->word->string);
     if (keywordType != 0) {
         setToken(scanner, token, keywordType, NULL, false);
     } else {
@@ -851,7 +851,7 @@ void scanner_free(Scanner *scanner) {
     assert(scanner != NULL);
 
     string_free(scanner->word);
-    symtable_free(scanner->keywords);
+    hashmap_free(scanner->keywords);
     array_free(scanner->indentStack, NULL);
     free(scanner);
 }

@@ -1,164 +1,237 @@
-#include "symtable.h"
-
-#include <assert.h>
+/*
+ * Projekt: IFJ26
+ * Soubor:  symtable.c - tabulka symbolů (TRP s implicitním zřetězením)
+ * Autor:   Mariana Akhmetshina (xakhmem00)
+ */
 #include <stdlib.h>
+#include "symtable.h"
 #include <string.h>
-#include <stdbool.h>
-#include <stdint.h>
+#define SYMTABLE_SIZE 101
+#define SCOPE_MAX 64
 
-#define START_CAPACITY 16
+/* stav bunky tabulky */
+typedef enum {
+    CELL_EMPTY,
+    CELL_USED,
+    CELL_DELETED
+} CellState;
 
-static Slot* allocateSlots(SymTable *table, size_t capacity) {
-    assert(table != NULL);
+/* jedna bunka tabulky */
+typedef struct {
+    char *key;
+    CellState state;
+    SymbolData data;
+} Cell;
 
-    Slot *slots = malloc(capacity * sizeof(Slot));
-    if (!slots) {
-        free(slots);
+struct symtable { 
+    Cell cells[SYMTABLE_SIZE];
+    int cell_count;
+};
+
+/* Hashovaci f-ce DJB - prevzato z: IAL, 
+prednaska Vyhledavaci tabulky III, slajd 13 */
+static unsigned long symtable_hash(const char *key)
+{
+  unsigned long hash = 5381;
+  int c;
+  while ((c = *key++))
+    hash = ((hash << 5) + hash) + (unsigned char)c;
+  return hash % SYMTABLE_SIZE;
+}
+
+Symtable *symtable_create(void)
+{
+    Symtable *tabel = malloc(sizeof(Symtable));
+    if (tabel == NULL) {
         return NULL;
     }
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        tabel->cells[i].key = NULL;
+        tabel->cells[i].state = CELL_EMPTY;
+        tabel->cells[i].data.param_types = NULL;
 
-    for (size_t i = 0; i < capacity; i++) {
-        slots[i].key = NULL;
-        slots[i].value = NULL;
     }
-
-    return slots;
+    tabel->cell_count = 0;
+    return tabel;                          
 }
 
-static size_t hash(const char *key) {
-    assert(key != NULL);
-    size_t hash = 0;
+SymbolData *symtable_search(Symtable *t, const char *key)
+{
+    unsigned long index = symtable_hash(key);
 
-    for (size_t i = 0; key[i] != '\0'; i++) {
-        hash = hash * 131 + (unsigned char)key[i];
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if ( t->cells[index].state == CELL_EMPTY) {
+            return NULL;
+        }
+        if ( t->cells[index].state == CELL_USED
+ && strcmp(t->cells[index].key, key) == 0) {
+            return &t->cells[index].data;
+        }
+        index = (index + 1) % SYMTABLE_SIZE;
     }
-
-    return hash;
+    return NULL;
 }
 
-static bool findSlot(SymTable *table, const char *key, size_t *index) {
-    assert(table != NULL);
-    size_t i = hash(key) % table->capacity;
-
-    while (table->slots[i].key != NULL) {
-        if (strcmp(table->slots[i].key, key) == 0) {
-            *index = i;
+bool symtable_insert(Symtable *t, const char *key, SymbolData data)
+{
+    if (symtable_search(t, key) != NULL) {
+        return false;
+    }
+    if (t->cell_count == SYMTABLE_SIZE - 1) {
+        return false;
+    }
+    unsigned long index = symtable_hash(key);
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if (t->cells[index].state != CELL_USED) {
+            char *copy = malloc(strlen(key) + 1);
+            if (copy == NULL) {
+                return false;
+            }
+            strcpy(copy, key);
+            t->cells[index].key = copy;    
+            t->cells[index].data = data;     
+            t->cells[index].state = CELL_USED;
+            t->cell_count++;              
             return true;
         }
-
-        i++;
-        i = i % table->capacity;
+        index = (index + 1) % SYMTABLE_SIZE;
     }
-
-    *index = i;
     return false;
 }
 
-static bool grow(SymTable *table) {
-    assert(table != NULL);
+bool symtable_delete(Symtable *t, const char *key)
+{
+    unsigned long index = symtable_hash(key);
 
-    if (table->capacity > SIZE_MAX / 2) {
-        return false;
-    }
-
-    size_t newCapacity = table->capacity * 2;
-    Slot *newSlots = allocateSlots(table, newCapacity);
-    if (!newSlots) {
-        return false;
-    }
-
-    // Move slots
-    for (size_t i = 0; i < table->capacity; i++) {
-        if (table->slots[i].key != NULL) {
-            size_t index = hash(table->slots[i].key) % newCapacity;
-
-            while (newSlots[index].key != NULL) {
-                index = (index + 1) % newCapacity;
-            }
-
-            newSlots[index].key = table->slots[i].key;
-            newSlots[index].value = table->slots[i].value;
-        }
-    }
-
-    free(table->slots);
-    table->slots = newSlots;
-    table->capacity = newCapacity;
-
-    return true;
-}
-
-SymTable *symtable_new() {
-    SymTable *table = malloc(sizeof(SymTable));
-    if (!table) {
-        return NULL;
-    }
-
-    table->capacity = START_CAPACITY;
-    table->size = 0;
-
-    table->slots = allocateSlots(table, table->capacity);
-    if (!table->slots) {
-        free(table);
-        return NULL;
-    }
-
-    return table;
-}
-
-void symtable_free(SymTable *table) {
-    assert(table != NULL);
-
-    for (size_t i = 0; i < table->capacity; i++) {
-        free(table->slots[i].key);
-    }
-
-    free(table->slots);
-    free(table);
-}
-
-bool symtable_insert(SymTable *table, const char *key, void *value) {
-    assert(table != NULL);
-    assert(key != NULL);
-
-    if ((double)table->size / (double)table->capacity >= 0.75) {
-        if (!grow(table)) {
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        if (t->cells[index].state == CELL_EMPTY) {
             return false;
         }
+        if (t->cells[index].state == CELL_USED &&
+            strcmp(t->cells[index].key, key) == 0) {
+            free(t->cells[index].key);
+            free(t->cells[index].data.param_types);
+            t->cells[index].key = NULL;
+            t->cells[index].data.param_types = NULL;   
+            t->cells[index].state = CELL_DELETED;
+            t->cell_count--;
+            return true;
+        }
+        index = (index + 1) % SYMTABLE_SIZE;        
     }
+    return false;
+}
 
-    // Find slot
-    size_t index;
-    bool keyExists = findSlot(table, key, &index);
-
-    if (keyExists) {
-        table->slots[index].value = value;
-        return true;
+void symtable_free(Symtable *t)
+{
+    for (int i = 0; i < SYMTABLE_SIZE; i++) {
+        free(t->cells[i].key);
+        free(t->cells[i].data.param_types);
     }
+    free(t);
+}
 
-    // Copy key
-    size_t length = strlen(key) + 1;
-    char *keyCopy = malloc(length);
-    if (!keyCopy) {
+struct scope_stack {
+    Symtable *tables[SCOPE_MAX];
+    int count;
+};
+
+ScopeStack *scope_create(void) {
+ScopeStack *stack = malloc(sizeof(ScopeStack));
+    if (stack == NULL) {
+        return NULL;
+    }
+    stack->count = 0;
+    return stack;   
+}
+
+bool scope_push(ScopeStack *s) {
+    if (s->count == SCOPE_MAX) {
         return false;
     }
-    memcpy(keyCopy, key, length);
-
-    table->slots[index].key = keyCopy;
-    table->slots[index].value = value;
-    table->size++;
-
+    Symtable *t = symtable_create();
+    if (t == NULL) {
+        return false;
+    }
+    s->tables[s->count] = t;
+    s->count++;
     return true;
 }
 
-void *symtable_get(SymTable *table, char *key) {
-    assert(table != NULL);
-    assert(key != NULL);
-    
-    size_t index;
-    if (findSlot(table, key, &index)) {
-        return table->slots[index].value;
+void scope_pop(ScopeStack *s)
+{
+    if (s->count == 0) {
+        return;
+    }
+    s->count--;
+    symtable_free(s->tables[s->count]);
+}
+
+bool scope_insert(ScopeStack *s, const char *key, SymbolData data)
+{
+    if (s->count == 0) {
+        return false;
+    }
+    return symtable_insert(s->tables[s->count - 1], key, data);
+}
+
+SymbolData *scope_lookup(ScopeStack *s, const char *key){
+    for (int i = s->count - 1; i >= 0; i--) {
+        SymbolData *found = symtable_search(s->tables[i], key);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+void scope_free(ScopeStack *s) { 
+    while (s->count > 0) { 
+    scope_pop(s);
+    } 
+    free(s); 
+}
+
+static bool add_builtin(Symtable *t, const char *name, DataType ret,
+    int count, DataType p1, DataType p2, DataType p3)
+{
+    SymbolData data;
+    data.kind = SYM_FUNCTION;
+    data.type = ret;
+    data.modifiable = false;
+    data.param_count = count;
+    data.param_types = NULL;
+
+    if (count > 0) {
+        data.param_types = malloc(count * sizeof(DataType));
+        if (data.param_types == NULL) {
+            return false;
+        }
+        DataType all[3] = {p1, p2, p3};
+        for (int i = 0; i < count; i++) {
+            data.param_types[i] = all[i];
+        }
     }
 
-    return NULL;
+    if (!symtable_insert(t, name, data)) {
+        free(data.param_types);
+        return false;
+    }
+    return true;
+}
+
+/* vlozi do tabulky vsechny vestavene funkce IFJ26 */
+bool symtable_add_builtins(Symtable *t)
+{
+    if (!add_builtin(t, "subStr", TYPE_STRING, 3, TYPE_STRING, TYPE_INT, TYPE_INT)) return false;
+    if (!add_builtin(t, "readInt", TYPE_INT, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "print", TYPE_UNIT, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "readLine", TYPE_STRING, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "readDouble", TYPE_DOUBLE, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "toStr", TYPE_STRING, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "toInt", TYPE_INT, 1, TYPE_DOUBLE, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "strLength", TYPE_INT, 1, TYPE_STRING, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "ord", TYPE_INT, 2, TYPE_STRING, TYPE_INT, TYPE_UNKNOWN)) return false;
+   if (!add_builtin(t, "chr", TYPE_STRING, 1, TYPE_INT, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    return true;
 }
