@@ -20,6 +20,10 @@ static char *typeName(DataType type) {
             return "Unit";
         case Type_Boolean:
             return "Boolean";
+        case Type_Unknown:
+            return "Unknown";
+        case Type_Any:
+            return "Any";
     }
 
     return "Unknown";
