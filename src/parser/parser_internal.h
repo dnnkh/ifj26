@@ -18,8 +18,10 @@ void freeNodeItem(void *item);
 
 bool parseType(Parser *parser, DataType *type);
 Node *parseExpression(Parser *parser);
+Node *parseCondition(Parser *parser);
 Node *parseStatement(Parser *parser);
 Node *parseFunction(Parser *parser, bool isMain);
 Node *parseScope(Parser *parser);
+Node *parseExpressionBody(Parser *parser);
 
 #endif

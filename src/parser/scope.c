@@ -4,9 +4,6 @@
 
 static bool isUnsupportedStatement(TokenType type) {
     switch (type) {
-        case TT_K_if:
-        case TT_K_while:
-        case TT_K_return:
         case TT_K_for:
         case TT_K_def:
         case TT_K_match:
@@ -62,6 +59,9 @@ static bool parseScopeItem(Parser *parser, Node *scope) {
     assert(scope != NULL);
 
     if (isUnsupportedStatement(parser->current.type)) {
+        if (reportSyntaxError(parser, "Unsupported statement in the base language.")) {
+            return false;
+        }
         return !skipUnsupported(parser);
     }
 
@@ -79,6 +79,19 @@ static bool parseScopeItem(Parser *parser, Node *scope) {
     return true;
 }
 
+static Node *finishScope(Parser *parser, Node *scope, bool sawItem) {
+    assert(parser != NULL);
+    assert(scope != NULL);
+
+    if (!sawItem || array_length(scope->scope.statements) == 0) {
+        reportSyntaxError(parser, "Expected an indented block.");
+        node_free(scope);
+        return NULL;
+    }
+
+    return scope;
+}
+
 Node *parseScope(Parser *parser) {
     assert(parser != NULL);
 
@@ -93,6 +106,8 @@ Node *parseScope(Parser *parser) {
         node_free(scope);
         return NULL;
     }
+
+    bool sawItem = false;
 
     if (parser->current.type == TT_Newline) {
         if (advance(parser)) {
@@ -119,7 +134,7 @@ Node *parseScope(Parser *parser) {
                             node_free(scope);
                             return NULL;
                         }
-                        return scope;
+                        return finishScope(parser, scope, sawItem);
                     }
                     depth--;
                     if (advance(parser)) {
@@ -137,6 +152,7 @@ Node *parseScope(Parser *parser) {
                     continue;
                 }
 
+                sawItem = true;
                 if (!parseScopeItem(parser, scope)) {
                     node_free(scope);
                     return NULL;
@@ -144,16 +160,66 @@ Node *parseScope(Parser *parser) {
             }
         }
 
-        return scope;
+        return finishScope(parser, scope, sawItem);
     }
 
     while (parser->current.type != TT_Newline &&
            parser->current.type != TT_EndOfFile &&
            parser->current.type != TT_UnIndent) {
+        sawItem = true;
         if (!parseScopeItem(parser, scope)) {
             node_free(scope);
             return NULL;
         }
+    }
+
+    return finishScope(parser, scope, sawItem);
+}
+
+Node *parseExpressionBody(Parser *parser) {
+    assert(parser != NULL);
+
+    Node *scope = node_new(parser, Scope);
+    if (!scope) {
+        return NULL;
+    }
+
+    scope->scope.statements = array_new(1);
+    if (!scope->scope.statements) {
+        reportInternalError(parser, "Out of memory.");
+        node_free(scope);
+        return NULL;
+    }
+
+    Node *expression = parseExpression(parser);
+    if (!expression) {
+        node_free(scope);
+        return NULL;
+    }
+
+    Node *statement = node_new(parser, ExpressionStatement);
+    if (!statement) {
+        node_free(expression);
+        node_free(scope);
+        return NULL;
+    }
+
+    statement->expressionStatement.expression = expression;
+
+    if (!array_append(scope->scope.statements, statement)) {
+        node_free(statement);
+        reportInternalError(parser, "Out of memory.");
+        node_free(scope);
+        return NULL;
+    }
+
+    if (parser->current.type != TT_Newline &&
+        parser->current.type != TT_EndOfFile &&
+        parser->current.type != TT_UnIndent
+    ) {
+        reportSyntaxError(parser, "Expected a single expression in the function body.");
+        node_free(scope);
+        return NULL;
     }
 
     return scope;

@@ -560,3 +560,38 @@ Node *parseExpression(Parser *parser)
 
     return NULL;
 }
+
+/* Je operátor relační nebo porovnávací? */
+static bool is_comparison_operator(TokenType type)
+{
+    switch (type) {
+        case TT_OP_Lower:
+        case TT_OP_LowerEqual:
+        case TT_OP_Greater:
+        case TT_OP_GreaterEqual:
+        case TT_OP_Equal:
+        case TT_OP_NotEqual:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/* Podmínka if/while
+ * Převzato z původní verze expression.c (Daniel Nos). */
+Node *parseCondition(Parser *parser)
+{
+    Node *condition = parseExpression(parser);
+    if (condition == NULL) {
+        return NULL;
+    }
+
+    if (condition->type != BinaryOperation ||
+        !is_comparison_operator(condition->binary.operator)) {
+        report_error(parser, "Expected a relational expression in the condition.");
+        node_free(condition);
+        return NULL;
+    }
+
+    return condition;
+}
