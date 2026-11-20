@@ -8,17 +8,8 @@
 #define SYMTABLE_H
 
 #include <stdbool.h>
+#include "types.h"
 
-/* datove typy jazyka IFJ26 */
-typedef enum {
-    TYPE_INT,
-    TYPE_DOUBLE,
-    TYPE_STRING,
-    TYPE_UNIT,
-    TYPE_BOOLEAN,
-    TYPE_UNKNOWN,
-    TYPE_ANY
-} DataType;
 
 /* druh symbolu */
 typedef enum {
