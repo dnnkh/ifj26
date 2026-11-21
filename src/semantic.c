@@ -133,23 +133,23 @@ static DataType sem_expr_type(SemContext *ctx, Node *node)
 
             return result;
             }
-
+            
         case UnaryOperation: {
-    DataType operand = sem_expr_type(ctx, node->unary.operand);
-    if (operand == Type_Unknown) {
-        return Type_Unknown;
-    }
+            DataType operand = sem_expr_type(ctx, node->unary.operand);
+            if (operand == Type_Unknown) {
+                return Type_Unknown;
+            }
 
-    DataType result = sem_unary_type(operand);
-    if (result == Type_Unknown) {
-        sem_set_error(ctx, TypeError);
-    }
+            DataType result = sem_unary_type(operand);
+            if (result == Type_Unknown) {
+                sem_set_error(ctx, TypeError);
+            }
+            return result;
+        }
 
-    return result;
-}
-    case FunctionCall: {
-                SymbolData *fn = symtable_search(
-                    ctx->functions, node->functionCall.name->string
+        case FunctionCall: {
+            SymbolData *fn = symtable_search(
+                ctx->functions, node->functionCall.name->string
                 );
                 
                 if (fn == NULL) {
@@ -179,5 +179,130 @@ static DataType sem_expr_type(SemContext *ctx, Node *node)
             }
             default:
             return Type_Unknown;
+    }
+}
+
+/* zkontroluje že podmínka if/while je typu Boolean */
+static bool sem_check_condition(SemContext *ctx, Node *condition)
+{
+    DataType type = sem_expr_type(ctx, condition);
+
+    if (type == Type_Unknown) {
+        return false;
+    }
+    if (type != Type_Boolean) {
+        sem_set_error(ctx, TypeError);
+        return false;
+    }
+
+    return true;
+}
+
+/* zkontroluje jeden příkaz */
+static void sem_statement(SemContext *ctx, Node *node)
+{
+    if (ctx->error != OK) {
+        return;
+    }
+
+    switch (node->type) {
+        case VariableDeclaration: {
+            DataType initializer_type =
+                sem_expr_type(ctx, node->variable.initializer);
+
+            if (initializer_type == Type_Unknown) {
+                return;
+            }
+
+            if (initializer_type == Type_Boolean) {
+                sem_set_error(ctx, TypeError);
+                return;
+            }
+
+            DataType variable_type = initializer_type;
+
+            if (node->variable.hasType) {
+                variable_type = node->variable.type;
+                if (!sem_compatible(variable_type, initializer_type)) {
+                    sem_set_error(ctx, TypeError);
+                    return;
+                }
+            }
+
+            SymbolData data = {0};
+            data.kind = SYM_VARIABLE;
+            data.type = variable_type;
+            data.modifiable = node->variable.isMutable;
+
+            if (!scope_insert(ctx->scopes, node->variable.name->string, data)) {
+                sem_set_error(ctx, RedeclarationOfSymbol);
+            }
+            return;
+        }
+
+        case Assignment: {
+            SymbolData *var = scope_lookup(ctx->scopes, node->assignment.name->string);
+            if (var == NULL) {
+                sem_set_error(ctx, UndefinedSymbol);
+                return;
+            }
+
+            if (!var->modifiable) {
+                sem_set_error(ctx, InvalidAssignment);
+                return;
+            }
+
+            DataType value_type = sem_expr_type(ctx, node->assignment.value);
+            if (value_type == Type_Unknown) {
+                return;
+            }
+
+            if (!sem_compatible(var->type, value_type)) {
+                sem_set_error(ctx, TypeError);
+            }
+
+            return;
+        }
+
+        case Scope: {
+            scope_push(ctx->scopes);
+
+            size_t count = array_length(node->scope.statements);
+            for (size_t i = 0; i < count; i++) {
+                Node *statement = array_get(node->scope.statements, i);
+                sem_statement(ctx, statement);
+
+                if (ctx->error != OK) {
+                    break;
+                }
+            }
+
+            scope_pop(ctx->scopes);
+            return;
+        }
+
+        case ExpressionStatement:
+            sem_expr_type(ctx, node->expressionStatement.expression);
+            return;
+
+        case If:
+            if (!sem_check_condition(ctx, node->ifStatement.condition)) {
+                return;
+            }
+
+            sem_statement(ctx, node->ifStatement.thenBody);
+            if (node->ifStatement.elseBody != NULL) {
+                sem_statement(ctx, node->ifStatement.elseBody);
+            }
+            return;
+
+        case While:
+            if (sem_check_condition(ctx, node->whileStatement.condition)) {
+                sem_statement(ctx, node->whileStatement.body);
+            }
+            return;
+
+        default:
+            break;
     }
 }
