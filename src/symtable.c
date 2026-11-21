@@ -223,15 +223,15 @@ static bool add_builtin(Symtable *t, const char *name, DataType ret,
 /* vlozi do tabulky vsechny vestavene funkce IFJ26 */
 bool symtable_add_builtins(Symtable *t)
 {
-    if (!add_builtin(t, "subStr", TYPE_STRING, 3, TYPE_STRING, TYPE_INT, TYPE_INT)) return false;
-    if (!add_builtin(t, "readInt", TYPE_INT, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "print", TYPE_UNIT, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "readLine", TYPE_STRING, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "readDouble", TYPE_DOUBLE, 0, TYPE_UNKNOWN, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "toStr", TYPE_STRING, 1, TYPE_ANY, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "toInt", TYPE_INT, 1, TYPE_DOUBLE, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "strLength", TYPE_INT, 1, TYPE_STRING, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
-    if (!add_builtin(t, "ord", TYPE_INT, 2, TYPE_STRING, TYPE_INT, TYPE_UNKNOWN)) return false;
-   if (!add_builtin(t, "chr", TYPE_STRING, 1, TYPE_INT, TYPE_UNKNOWN, TYPE_UNKNOWN)) return false;
+    if (!add_builtin(t, "subStr", Type_String, 3, Type_String, Type_Int, Type_Int)) return false;
+    if (!add_builtin(t, "readInt", Type_Int, 0, Type_Unknown, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "print", Type_Unit, 1, Type_Any, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "readLine", Type_String, 0, Type_Unknown, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "readDouble", Type_Double, 0, Type_Unknown, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "toStr", Type_String, 1, Type_Any, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "toInt", Type_Int, 1, Type_Double, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "strLength", Type_Int, 1, Type_String, Type_Unknown, Type_Unknown)) return false;
+    if (!add_builtin(t, "ord", Type_Int, 2, Type_String, Type_Int, Type_Unknown)) return false;
+   if (!add_builtin(t, "chr", Type_String, 1, Type_Int, Type_Unknown, Type_Unknown)) return false;
     return true;
 }

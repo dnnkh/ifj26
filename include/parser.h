@@ -9,6 +9,7 @@
 #include "dString.h"
 #include "scanner.h"
 #include "token.h"
+#include "types.h"
 
 typedef enum {
     ParserResult_OK,
@@ -16,14 +17,6 @@ typedef enum {
     ParserResult_SyntaxError,
     ParserResult_InternalError
 } ParserResult;
-
-typedef enum {
-    Type_Int,
-    Type_Double,
-    Type_String,
-    Type_Unit,
-    Type_Boolean,
-} DataType;
 
 typedef struct {
     String *name;
