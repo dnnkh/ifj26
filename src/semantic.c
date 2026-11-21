@@ -93,6 +93,13 @@ static DataType sem_unary_type(DataType operand)
     return Type_Unknown;
 }
 
+/* je actual kompatibilní s expected */
+static bool sem_compatible(DataType expected, DataType actual)
+{
+    return expected == Type_Any || expected == actual ||
+    (expected == Type_Double && actual == Type_Int);
+}
+
 /* vrátí typ výrazu; při chybě ji zaznamená a vrátí Type_Unknown */
 static DataType sem_expr_type(SemContext *ctx, Node *node)
 {
@@ -140,7 +147,36 @@ static DataType sem_expr_type(SemContext *ctx, Node *node)
 
     return result;
 }
-
+    case FunctionCall: {
+                SymbolData *fn = symtable_search(
+                    ctx->functions, node->functionCall.name->string
+                );
+                
+                if (fn == NULL) {
+                    sem_set_error(ctx, UndefinedSymbol);
+                    return Type_Unknown;
+                }
+                
+                size_t argc = array_length(node->functionCall.arguments);
+                if (fn->param_count < 0 || argc != (size_t)fn->param_count) {
+                    sem_set_error(ctx, ArgumentError);
+                    return Type_Unknown;
+                }
+                
+                for (size_t i = 0; i < argc; i++) {
+                    Node *arg = array_get(node->functionCall.arguments, i);
+                    DataType actual = sem_expr_type(ctx, arg);
+                    if (actual == Type_Unknown) {
+                        return Type_Unknown;
+                    }
+                    
+                    if (!sem_compatible(fn->param_types[i], actual)) {
+                        sem_set_error(ctx, ArgumentError);
+                        return Type_Unknown;
+                    }
+                }
+                return fn->type;
+            }
             default:
             return Type_Unknown;
     }
