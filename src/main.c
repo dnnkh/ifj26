@@ -4,6 +4,7 @@
 #include "debug.h"
 #include "exitCode.h"
 #include "parser.h"
+#include "semantic.h"
 
 #define MAX_ERRORS 10
 
@@ -22,6 +23,7 @@ int main(void) {
     int exitCode = OK;
     switch (parsed) {
         case ParserResult_OK:
+            exitCode = semantic_check(&program);
             break;
         case ParserResult_LexicalError:
             exitCode = LexicalError;

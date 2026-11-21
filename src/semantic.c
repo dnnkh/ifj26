@@ -8,6 +8,7 @@
 #include "symtable.h"  
 #include <stdbool.h>
 #include "exitCode.h"
+#include <stdlib.h>
 
 /* Kontext sémantické analýzy */
 typedef struct {
@@ -305,4 +306,135 @@ static void sem_statement(SemContext *ctx, Node *node)
         default:
             break;
     }
+}
+
+/* 1. průchod: vloží všechny funkce do tabulky a zkontroluje @main */
+static void sem_declare_functions(SemContext *ctx, Program *program)
+{
+    size_t main_count = 0;
+    size_t count = array_length(program->globalScope.scope.statements);
+
+    for (size_t i = 0; i < count; i++) {
+        Node *fn = array_get(program->globalScope.scope.statements, i);
+        size_t param_count = array_length(fn->function.parameters);
+
+        if (fn->function.isMain) {
+            main_count++;
+
+            if (param_count != 0) {
+                sem_set_error(ctx, ArgumentError);
+                return;
+            }
+
+            if (fn->function.hasReturnType &&
+                fn->function.returnType != Type_Unit) {
+                sem_set_error(ctx, TypeError);
+                return;
+            }
+        }
+
+        SymbolData data = {0};
+        data.kind = SYM_FUNCTION;
+        data.type = fn->function.hasReturnType ? fn->function.returnType : Type_Unknown;
+        data.param_count = (int)param_count;
+
+        if (param_count != 0) {
+            data.param_types = malloc(param_count * sizeof *data.param_types);
+            if (data.param_types == NULL) {
+                sem_set_error(ctx, InternalError);
+                return;
+            }
+
+            for (size_t j = 0; j < param_count; j++) {
+                Parameter *param = array_get(fn->function.parameters, j);
+                data.param_types[j] = param->type;
+            }
+        }
+
+        if (!symtable_insert(ctx->functions, fn->function.name->string, data)) {
+            free(data.param_types);
+            sem_set_error(ctx, RedeclarationOfSymbol);
+            return;
+        }
+    }
+
+    if (main_count == 0) {
+        sem_set_error(ctx, UndefinedSymbol);
+    } else if (main_count > 1) {
+        sem_set_error(ctx, RedeclarationOfSymbol);
+    }
+}
+
+/* 2. průchod: zkontroluje tělo jedné funkce */
+static void sem_function_body(SemContext *ctx, Node *fn)
+{
+    scope_push(ctx->scopes);
+
+    size_t param_count = array_length(fn->function.parameters);
+    for (size_t i = 0; i < param_count; i++) {
+        Parameter *param = array_get(fn->function.parameters, i);
+
+        SymbolData data = {0};
+        data.kind = SYM_VARIABLE;
+        data.type = param->type;
+        data.modifiable = false;
+
+        if (!scope_insert(ctx->scopes, param->name->string, data)) {
+            sem_set_error(ctx, RedeclarationOfSymbol);
+            break;
+        }
+    }
+
+    if (ctx->error == OK) {
+        Node *body = fn->function.body;
+
+        if (body->type == Scope) {
+            size_t count = array_length(body->scope.statements);
+            for (size_t i = 0; i < count && ctx->error == OK; i++) {
+                Node *statement = array_get(body->scope.statements, i);
+                sem_statement(ctx, statement);
+            }
+        } else {
+            sem_expr_type(ctx, body);
+        }
+    }
+
+    scope_pop(ctx->scopes);
+}
+
+int semantic_check(Program *program)
+{
+    SemContext ctx = {0};
+    ctx.error = OK;
+
+    ctx.functions = symtable_create();
+    if (ctx.functions == NULL) {
+        return InternalError;
+    }
+
+    ctx.scopes = scope_create();
+    if (ctx.scopes == NULL) {
+        symtable_free(ctx.functions);
+        return InternalError;
+    }
+
+    if (!symtable_add_builtins(ctx.functions)) {
+        scope_free(ctx.scopes);
+        symtable_free(ctx.functions);
+        return InternalError;
+    }
+
+    sem_declare_functions(&ctx, program);
+
+    if (ctx.error == OK) {
+        size_t count = array_length(program->globalScope.scope.statements);
+        for (size_t i = 0; i < count && ctx.error == OK; i++) {
+            Node *fn = array_get(program->globalScope.scope.statements, i);
+            sem_function_body(&ctx, fn);
+        }
+    }
+
+    scope_free(ctx.scopes);
+    symtable_free(ctx.functions);
+    return ctx.error;
 }
