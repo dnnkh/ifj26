@@ -15,6 +15,8 @@ typedef struct {
     Symtable *functions;
     ScopeStack *scopes;
     int error;
+    bool has_ret_type;
+    DataType ret_type;
 } SemContext;
 
 static void sem_set_error(SemContext *ctx, int code)
@@ -303,6 +305,24 @@ static void sem_statement(SemContext *ctx, Node *node)
             }
             return;
 
+        case Return:
+            if (node->returnStatement.value == NULL) {
+                if (ctx->has_ret_type && ctx->ret_type != Type_Unit) {
+                    sem_set_error(ctx, TypeError);
+                }
+                return;
+            }
+            {
+                DataType type = sem_expr_type(ctx, node->returnStatement.value);
+                if (ctx->error != OK) {
+                    return;
+                }
+                if (ctx->has_ret_type && !sem_compatible(ctx->ret_type, type)) {
+                    sem_set_error(ctx, TypeError);
+                }
+            }
+            return;
+
         default:
             break;
     }
@@ -369,6 +389,8 @@ static void sem_declare_functions(SemContext *ctx, Program *program)
 static void sem_function_body(SemContext *ctx, Node *fn)
 {
     scope_push(ctx->scopes);
+    ctx->has_ret_type = fn->function.hasReturnType;
+    ctx->ret_type = fn->function.returnType;
 
     size_t param_count = array_length(fn->function.parameters);
     for (size_t i = 0; i < param_count; i++) {
