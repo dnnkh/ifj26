@@ -1,0 +1,9 @@
+import ifj26.*
+
+@main
+def main(): Unit =
+    val r = g(3)
+    print(r)
+
+def g(n: Int): Int =
+    n

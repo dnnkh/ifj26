@@ -1,0 +1,9 @@
+import ifj26.*
+
+def f(n: Int): Unit =
+    print(n)
+    return
+
+@main
+def main(): Unit =
+    f(1)

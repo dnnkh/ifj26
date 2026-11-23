@@ -1,0 +1,6 @@
+import ifj26.*
+
+@main
+def main(): Unit =
+    val d = 1.5 * 2 + 3
+    print(d)
