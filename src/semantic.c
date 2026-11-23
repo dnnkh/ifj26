@@ -386,8 +386,9 @@ static void sem_declare_functions(SemContext *ctx, Program *program)
 }
 
 /* 2. průchod: zkontroluje tělo jedné funkce */
-static void sem_function_body(SemContext *ctx, Node *fn)
+static DataType sem_function_body(SemContext *ctx, Node *fn)
 {
+    DataType result = Type_Unit;
     scope_push(ctx->scopes);
     ctx->has_ret_type = fn->function.hasReturnType;
     ctx->ret_type = fn->function.returnType;
@@ -414,14 +415,24 @@ static void sem_function_body(SemContext *ctx, Node *fn)
             size_t count = array_length(body->scope.statements);
             for (size_t i = 0; i < count && ctx->error == OK; i++) {
                 Node *statement = array_get(body->scope.statements, i);
-                sem_statement(ctx, statement);
+                if (i == count - 1 && statement->type == ExpressionStatement) {
+                    result = sem_expr_type(ctx, statement->expressionStatement.expression);
+                } else {
+                    sem_statement(ctx, statement);
+                }
             }
         } else {
-            sem_expr_type(ctx, body);
+            result = sem_expr_type(ctx, body);
+        }
+
+        if (ctx->error == OK && fn->function.hasReturnType && result != Type_Unit &&
+            !sem_compatible(fn->function.returnType, result)) {
+            sem_set_error(ctx, TypeError);
         }
     }
 
     scope_pop(ctx->scopes);
+    return result;
 }
 
 int semantic_check(Program *program)
@@ -448,10 +459,22 @@ int semantic_check(Program *program)
 
     sem_declare_functions(&ctx, program);
 
-    if (ctx.error == OK) {
-        size_t count = array_length(program->globalScope.scope.statements);
-        for (size_t i = 0; i < count && ctx.error == OK; i++) {
-            Node *fn = array_get(program->globalScope.scope.statements, i);
+    size_t count = array_length(program->globalScope.scope.statements);
+
+    for (size_t i = 0; i < count && ctx.error == OK; i++) {
+        Node *fn = array_get(program->globalScope.scope.statements, i);
+        if (!fn->function.hasReturnType) {
+            DataType type = sem_function_body(&ctx, fn);
+            SymbolData *data = symtable_search(ctx.functions, fn->function.name->string);
+            if (data != NULL) {
+                data->type = type;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < count && ctx.error == OK; i++) {
+        Node *fn = array_get(program->globalScope.scope.statements, i);
+        if (fn->function.hasReturnType) {
             sem_function_body(&ctx, fn);
         }
     }
