@@ -5,6 +5,7 @@
 #include "exitCode.h"
 #include "parser.h"
 #include "semantic.h"
+#include "generator.h"
 
 #define MAX_ERRORS 10
 
@@ -18,12 +19,13 @@ int main(void) {
     Program program;
     ParserResult parsed = parser_parse(parser, &program);
 
-    debug_printAST(&program);
-
     int exitCode = OK;
     switch (parsed) {
         case ParserResult_OK:
             exitCode = semantic_check(&program);
+            if (exitCode == OK && !generateCode(&program)) {
+                exitCode = InternalError;
+            }
             break;
         case ParserResult_LexicalError:
             exitCode = LexicalError;

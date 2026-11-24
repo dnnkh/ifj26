@@ -55,7 +55,7 @@ void DisposeStack(TStack *s)
 
 static void pushLabel(TStack *s, LabelKind kind, int id)
 {
-    TData d = {.node = NULL, .label = {kind, id}};
+     TData d = {.label = {kind, id}};
     Push(s, d);
 }
 

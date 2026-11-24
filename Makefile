@@ -1,10 +1,10 @@
 CC      := gcc
-CFLAGS  := -Wall -Wextra -Wpedantic -std=c11 -Iinclude -g
+CFLAGS  := -Wall -Wextra -Wpedantic -std=c11 -Iinclude -Isrc/generator -g
 TARGET  := compiler
 
-SRCS    := $(wildcard src/*.c) $(wildcard src/parser/*.c)
+SRCS    := $(wildcard src/*.c) $(wildcard src/parser/*.c) $(wildcard src/generator/*.c)
 OBJS    := $(patsubst src/%.c,build/%.o,$(SRCS))
-HEADERS := $(wildcard include/*.h) $(wildcard src/parser/*.h)
+HEADERS := $(wildcard include/*.h) $(wildcard src/parser/*.h) $(wildcard src/generator/*.h)
 
 .PHONY: all clean
 
