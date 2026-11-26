@@ -98,7 +98,7 @@ static bool grow(HashMap* table)
     return true;
 }
 
-HashMap* hashmap_new()
+HashMap* hashmap_new(void)
 {
     HashMap* table = malloc(sizeof(HashMap));
     if (!table) {

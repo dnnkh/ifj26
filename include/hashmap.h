@@ -21,7 +21,7 @@ typedef struct {
     size_t size;
 } HashMap;
 
-HashMap* hashmap_new();
+HashMap* hashmap_new(void);
 void hashmap_free(HashMap* table);
 bool hashmap_insert(HashMap* table, const char* key, void* value);
 void* hashmap_get(HashMap* table, char* key);

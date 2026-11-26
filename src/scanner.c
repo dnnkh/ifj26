@@ -588,7 +588,7 @@ static char* collectIdentifier(Scanner* scanner, Token* token)
         return errorToken(scanner, token, TT_Error, scanner->word, "Invalid identifier.", false);
     }
 
-    TokenType keywordType = (TokenType)hashmap_get(scanner->keywords, scanner->word->string);
+    TokenType keywordType = (TokenType)(intptr_t)hashmap_get(scanner->keywords, scanner->word->string);
     if (keywordType != 0) {
         setToken(scanner, token, keywordType, NULL, false);
     } else {
@@ -820,7 +820,7 @@ static char* collectDelimiter(Scanner* scanner, Token* token)
     return NULL;
 }
 
-Scanner* scanner_new()
+Scanner* scanner_new(void)
 {
     Scanner* scanner = malloc(sizeof(Scanner));
     if (!scanner) {
