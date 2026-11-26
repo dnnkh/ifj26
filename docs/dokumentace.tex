@@ -1,0 +1,344 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage[english, czech]{babel}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Sans}
+\usepackage{enumitem}
+\setlist[itemize]{label=-}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{svg}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath}
+
+\hypersetup{
+    colorlinks=true,
+    urlcolor=blue,
+    linkcolor=black
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    {\large Vysoké učení technické v Brně \par}
+    {\large Fakulta informačních technologií \par}
+    \vspace{1.5cm}
+
+    {\LARGE \textbf{Dokumentace k týmovému projektu} \par}
+    \vspace{0.3cm}
+    {\Large Formální jazyky a překladače (IFJ) + Algoritmy (IAL)\par}
+    \vspace{1.2cm}
+
+    \begin{flushleft}
+        \textbf{Zvolená varianta zadání:} TRP-izp \\[0.4cm]
+        \textbf{Git repozitář:} \url{https://github.com/dnnkh/ifj26} \\[0.4cm]
+        \textbf{Implementovaná rozšíření:} \texttt{FUNEXP}
+    \end{flushleft}
+
+    \vspace{0.8cm}
+
+    \begin{flushleft}
+        \textbf{Řešitelský tým a rozdělení bodů:}
+    \end{flushleft}
+    \vspace{0.2cm}
+
+    \begin{tabular}{@{} l l c c @{}}
+        \toprule
+        \textbf{Jméno a příjmení} & \textbf{VUT login} & \textbf{Osobní číslo} & \textbf{Podíl bodů (\%)} \\
+        \midrule
+        \textbf{Bc. Oleg Semenov (vedoucí)} & \textbf{x239664} & \textbf{239664} & \textbf{25 \%} \\
+        {Bc. Mariana Akhmetshina} & {xakhem00} & {237053} & {25 \%} \\
+        {Daniel Nos} & {xnosda00} & {253762} & {25 \%} \\
+        {David Tomšů} & {xtomsud00} & {282112} & {25 \%} \\
+        \bottomrule
+    \end{tabular}
+
+
+    \vfill
+
+    {\large Brno, [2026] \par}
+\end{titlepage}
+
+\newpage
+
+
+\section{Rozdělení práce v týmu}
+\textbf{Lexikální analýza}: Daniel Nos\\[3mm]
+\textbf{Syntaktická analýza bez výrazů}: Daniel Nos\\[3mm]
+\textbf{Precedenční analýza výrazů}: Oleg Semenov\\[3mm]
+\textbf{Tabulka symbolů}: Mariana Akhmetshina\\[3mm]
+\textbf{Sémantická analýza}: Mariana Akhmetshina\\[3mm]
+\textbf{Generátor kódu}: David Tomšů\\[3mm]
+\textbf{Testování}: Oleg Semenov\\[3mm]
+\textbf{Dokumentace}: David Tomšů, Oleg Semenov (diagram koncového automatu)
+
+\section{Způsob spolupráce a code review}
+Většina komunikace ohledně projektu probíhala ve společném komunikačním kanálu. Probíhala zde domluva ohledně rozdělení práce a implementačních detailech programu. Také jsme zde probírali případné nedostatky, které byly zjištěny při testech. Program jsme verzovali na GitHub repozitáři, kde jsme vlastní část práce ukládali do samostatných větví a postupně jsme tyto větve propojovali do hlavní.
+
+\section{Testování}
+Skript \texttt{tests/run\_tests.sh} spouští překladač nad 47 testovacími programy. Z toho je 29 v adresáři \texttt{semantika/} a 18 v adresáři \texttt{vyrazy/}. U každého testu skript porovnává návratový kód překladače s očekávanou hodnotou (0, 2, 3, 4, 5, 6 nebo 7).
+
+Skript \texttt{tests/run\_output\_tests.sh} přeloží 17 programů a spustí je v interpretu \texttt{ic26int}. Tři testy načítají vstup ze souborů \texttt{.in}, ostatní běží bez vstupu. Skript pomocí nástroje \texttt{diff} porovnává výstup každého programu s očekávaným výstupem v souboru \texttt{.out}. Mezi testy patří \texttt{factorial}, \texttt{strings} a \texttt{funexp} z oficiální sady příkladů \textit{IFJ26\_examples}.
+
+Testy jsme spouštěli po každé změně před commitem. Úniky paměti jsme kontrolovali pomocí nástroje \textit{Valgrind}.
+
+\section{Formátování kódu}
+Pro celý projekt byl použit styl \emph{WebKit}.
+
+\vfill
+
+
+\section{Blokové schéma překladače}
+Na obrázku níže je blokové schéma překladače zachycující datové toky mezi jednotlivými komponentami:
+\begin{center}
+    \includegraphics[width=0.6\textwidth]{blokovy_diagram.pdf}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Scanner}: Vstupem je zdrojový kód v jazyce IFJ26, vstup zpracuje a tokeny předává parseru
+    \item \textbf{Parser}: Přijímá tokeny ze scanneru, generuje AST a jeho finální podobu předává sémantické analýze
+    \item \textbf{Precedenční analýza}: Vstupem jsou tokeny tvořící výrazy, parseru předává podstrom AST
+    \item \textbf{Sémantické akce}: Provede se kontrola AST, pokud proběhne úspěšně, předává se AST generátoru
+    \item \textbf{Generátor cílového kódu}: Převezme finální podobu AST a přímo vygeneruje kód v jazyce IFJcode26
+\end{itemize}
+
+\newpage
+
+\section{Koncový automat lexikálního analyzátoru}
+\begin{center}
+    \includegraphics[width=1\textwidth, height=0.95\textheight, keepaspectratio]{diagram.pdf}
+\end{center}
+
+\newpage
+
+\subsection{Poznámky k diagramu}
+\begin{itemize}
+    \item Chybové přechody nejsou zakresleny. Při lexikální chybě skener vrátí \texttt{TT\_Error} a program skončí s kódem 1.
+    \item V jednořádkovém řetězci platí $\text{běžný znak} = \Sigma \setminus \{\texttt{\textquotedbl}, \texttt{\textbackslash}, \text{EOL}, \text{EOF}\}$.
+    \item Po načtení \texttt{ID} se lexém vyhledá v tabulce klíčových slov. Podle výsledku skener vrátí token klíčového slova nebo \texttt{TT\_Identifier}.
+    \item Číselný lexém se nejprve načte celý a poté se ověří. Tečka se do něj zahrne pouze tehdy, když za ní následuje číslice.
+    \item Vnořené blokové komentáře se zpracovávají pomocí čítače hloubky. Po víceřádkovém komentáři mohou následovat pouze mezery či jiné bílé znaky před \text{EOL} nebo \text{EOF}.
+    \item Úrovně odsazení se ukládají na zásobník. Změny úrovně se označují tokeny \texttt{TT\_Indent} a \texttt{TT\_UnIndent}. \texttt{TT\_Newline} se vydá pouze mimo závorky a jen tehdy, pokud řádek obsahoval token. Pokračovací řádek uvnitř závorek musí mít větší odsazení než aktuální blok. Před \texttt{TT\_EndOfFile} se vydá případný závěrečný \texttt{TT\_Newline} a zbývající \texttt{TT\_UnIndent}.
+    \item Sousední závorky \texttt{()} tvoří jediný token \texttt{TT\_L\_Unit}.
+    \item Tabulátor v odsazení řádku s kódem způsobí lexikální chybu (\texttt{TT\_Error}).
+\end{itemize}
+
+\newpage
+
+\section{LL gramatika}
+
+
+\begin{longtable}{>{\raggedleft\arraybackslash}p{1.2cm} l c l p{4.2cm}}
+\toprule
+\textbf{Č.} & \textbf{Neterminál} & & \textbf{Pravá strana pravidla} & \textbf{Poznámka} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Č.} & \textbf{Neterminál} & & \textbf{Pravá strana pravidla} & \textbf{Poznámka} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & \textit{Program} & $\to$ & \textit{Prolog} \textit{Defs} \texttt{eof} & \\
+2 & \textit{Prolog} & $\to$ & \texttt{import} \texttt{id} \texttt{.} \texttt{*} & \texttt{id} musí být \texttt{"ifj26"} \\
+3 & \textit{Defs} & $\to$ & \textit{Def} \textit{Defs} & \\
+4 & \textit{Defs} & $\to$ & $\varepsilon$ & \\
+5 & \textit{Def} & $\to$ & \textit{TagOpt} \texttt{def} \texttt{id} \textit{Params} \textit{RetOpt} \texttt{=} \textit{Body} & \\
+6 & \textit{TagOpt} & $\to$ & \texttt{tag} \texttt{nl}* & \texttt{tag} musí být \texttt{"@main"} \\
+7 & \textit{TagOpt} & $\to$ & $\varepsilon$ & \\
+8 & \textit{Params} & $\to$ & \texttt{unit} & \\
+9 & \textit{Params} & $\to$ & \texttt{(} \textit{ParamList} \texttt{)} & \\
+10 & \textit{ParamList} & $\to$ & \textit{Param} \textit{ParamRest} & \\
+11 & \textit{ParamList} & $\to$ & $\varepsilon$ & \\
+12 & \textit{Param} & $\to$ & \texttt{id} \texttt{:} \textit{Type} & \\
+13 & \textit{ParamRest} & $\to$ & \texttt{,} \textit{ParamMore} & \\
+14 & \textit{ParamRest} & $\to$ & $\varepsilon$ & \\
+15 & \textit{ParamMore} & $\to$ & \textit{Param} \textit{ParamRest} & \\
+16 & \textit{ParamMore} & $\to$ & $\varepsilon$ & koncová čárka \\
+17 & \textit{RetOpt} & $\to$ & \texttt{:} \textit{Type} & \\
+18 & \textit{RetOpt} & $\to$ & $\varepsilon$ & \\
+19 & \textit{Type} & $\to$ & \texttt{Int} & \\
+20 & \textit{Type} & $\to$ & \texttt{Double} & \\
+21 & \textit{Type} & $\to$ & \texttt{String} & \\
+22 & \textit{Type} & $\to$ & \texttt{Unit} & \\
+23 & \textit{Body} & $\to$ & \textit{Block} & \\
+24 & \textit{Body} & $\to$ & \textit{Expr} & jednořádkové tělo \\
+25 & \textit{Block} & $\to$ & \texttt{nl} \texttt{ind} \textit{Stmts} \texttt{ded} & \\
+26 & \textit{Stmts} & $\to$ & \textit{Stmt} \textit{Stmts} & \\
+27 & \textit{Stmts} & $\to$ & \texttt{nl} \textit{Stmts} & \\
+28 & \textit{Stmts} & $\to$ & $\varepsilon$ & \\
+29 & \textit{Stmt} & $\to$ & \textit{Simple} \textit{Semi} & \\
+30 & \textit{Stmt} & $\to$ & \textit{If} & \\
+31 & \textit{Stmt} & $\to$ & \textit{While} & \\
+32 & \textit{Semi} & $\to$ & \texttt{;} \textit{Semi2} & \\
+33 & \textit{Semi} & $\to$ & $\varepsilon$ & \\
+34 & \textit{Semi2} & $\to$ & \texttt{;} \textit{Semi2} & \\
+35 & \textit{Semi2} & $\to$ & $\varepsilon$ & \\
+36 & \textit{Simple} & $\to$ & (\texttt{val} $\mid$ \texttt{var}) \texttt{id} \textit{TypeOpt} \texttt{=} \textit{Expr} & \\
+37 & \textit{Simple} & $\to$ & \texttt{id} \texttt{=} \textit{Expr} & \\
+38 & \textit{Simple} & $\to$ & \texttt{return} \textit{RetVal} & \\
+39 & \textit{Simple} & $\to$ & \textit{Expr} & \\
+40 & \textit{TypeOpt} & $\to$ & \texttt{:} \textit{Type} & \\
+41 & \textit{TypeOpt} & $\to$ & $\varepsilon$ & \\
+42 & \textit{RetVal} & $\to$ & \textit{Expr} & \\
+43 & \textit{RetVal} & $\to$ & $\varepsilon$ & \\
+44 & \textit{If} & $\to$ & \texttt{if} \textit{Cond} \texttt{then} \textit{Block} \texttt{else} \textit{Block} & \\
+45 & \textit{While} & $\to$ & \texttt{while} \textit{Cond} \texttt{do} \textit{Block} & \\
+46 & \textit{Cond} & $\to$ & \textit{Expr} & \\
+\end{longtable}
+
+\newpage
+
+\section{LL tabulka}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|*{24}{c|}}
+\hline
+\textbf{Neterminál}
+& \rotatebox{90}{\texttt{import}\,}
+& \rotatebox{90}{\texttt{tag}\,}
+& \rotatebox{90}{\texttt{def}\,}
+& \rotatebox{90}{\texttt{id}\,}
+& \rotatebox{90}{\texttt{lit}\,}
+& \rotatebox{90}{\texttt{unit}\,}
+& \rotatebox{90}{\texttt{(}\,}
+& \rotatebox{90}{\texttt{)}\,}
+& \rotatebox{90}{\texttt{,}\,}
+& \rotatebox{90}{\texttt{:}\,}
+& \rotatebox{90}{\texttt{=}\,}
+& \rotatebox{90}{\texttt{;}\,}
+& \rotatebox{90}{\texttt{-}\,}
+& \rotatebox{90}{\texttt{Int}\,}
+& \rotatebox{90}{\texttt{Double}\,}
+& \rotatebox{90}{\texttt{String}\,}
+& \rotatebox{90}{\texttt{Unit}\,}
+& \rotatebox{90}{\texttt{val/var}\,}
+& \rotatebox{90}{\texttt{return}\,}
+& \rotatebox{90}{\texttt{if}\,}
+& \rotatebox{90}{\texttt{while}\,}
+& \rotatebox{90}{\texttt{nl}\,}
+& \rotatebox{90}{\texttt{ded}\,}
+& \rotatebox{90}{\texttt{eof}\,} \\
+\hline
+\textit{Program}   & 1 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{Prolog}    & 2 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{Defs}      &   & 3 & 3 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   & 4 \\ \hline
+\textit{Def}       &   & 5 & 5 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{TagOpt}    &   & 6 & 7 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{Params}    &   &   &   &   &   & 8 & 9 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{ParamList} &   &   &   & 10 &   &   &   & 11 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{Param}     &   &   &   & 12 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{ParamRest} &   &   &   &   &   &   &   & 14 & 13 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{ParamMore} &   &   &   & 15 &   &   &   & 16 &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{RetOpt}    &   &   &   &   &   &   &   &   &   & 17 & 18 &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{Type}      &   &   &   &   &   &   &   &   &   &   &   &   &   & 19 & 20 & 21 & 22 &   &   &   &   &   &   &   \\ \hline
+\textit{Body}      &   &   &   & 24 & 24 & 24 & 24 &   &   &   &   &   & 24 &   &   &   &   &   &   &   &   & 23 &   &   \\ \hline
+\textit{Block}     &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   & 25 &   &   \\ \hline
+\textit{Stmts}     &   &   &   & 26 & 26 & 26 & 26 &   &   &   &   &   &   &   &   &   &   & 26 & 26 & 26 & 26 & 27 & 28 &   \\ \hline
+\textit{Stmt}      &   &   &   & 29 & 29 & 29 & 29 &   &   &   &   &   &   &   &   &   &   & 29 & 29 & 30 & 31 &   &   &   \\ \hline
+\textit{Semi}      &   &   &   &   &   &   &   &   &   &   &   & 32 &   &   &   &   &   &   &   &   &   & 33 & 33 & 33 \\ \hline
+\textit{Semi2}     &   &   &   & 35 & 35 & 35 & 35 &   &   &   &   & 34 &   &   &   &   &   & 35 & 35 & 35 & 35 & 35 & 35 & 35 \\ \hline
+\textit{Simple}    &   &   &   & 37* & 39 & 39 & 39 &   &   &   &   &   &   &   &   &   &   & 36 & 38 &   &   &   &   &   \\ \hline
+\textit{TypeOpt}   &   &   &   &   &   &   &   &   &   & 40 & 41 &   &   &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\textit{RetVal}    &   &   &   & 42 & 42 & 42 & 42 &   &   &   &   & 43 & 42 &   &   &   &   &   &   &   &   & 43 & 43 & 43 \\ \hline
+\textit{If}        &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   & 44 &   &   &   &   \\ \hline
+\textit{While}     &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   &   & 45 &   &   &   \\ \hline
+\textit{Cond}      &   &   &   & 46 & 46 & 46 & 46 &   &   &   &   &   & 46 &   &   &   &   &   &   &   &   &   &   &   \\ \hline
+\end{tabular}
+\end{center}
+
+\vspace{15mm}
+
+\section{Precedenční tabulka}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|c|}
+\hline
+ & \texttt{* /} & \texttt{+ -} & \texttt{< <= > >=} & \texttt{== !=} & \texttt{(} & \texttt{)} & \texttt{i} & \texttt{\$} & \texttt{-u} \\
+\hline
+\texttt{* /}        & $>$ & $>$ & $>$ & $>$ & $<$ & $>$ & $<$ & $>$ & $<$ \\ \hline
+\texttt{+ -}        & $<$ & $>$ & $>$ & $>$ & $<$ & $>$ & $<$ & $>$ & $<$ \\ \hline
+\texttt{< <= > >=}  & $<$ & $<$ &     & $>$ & $<$ & $>$ & $<$ & $>$ & $<$ \\ \hline
+\texttt{== !=}      & $<$ & $<$ & $<$ &     & $<$ & $>$ & $<$ & $>$ & $<$ \\ \hline
+\texttt{(}          & $<$ & $<$ & $<$ & $<$ & $<$ & $=$ & $<$ &     & $<$ \\ \hline
+\texttt{)}          & $>$ & $>$ & $>$ & $>$ &     & $>$ &     & $>$ &     \\ \hline
+\texttt{i}          & $>$ & $>$ & $>$ & $>$ &     & $>$ &     & $>$ &     \\ \hline
+\texttt{\$}         & $<$ & $<$ & $<$ & $<$ & $<$ &     & $<$ &     & $<$ \\ \hline
+\texttt{-u}         & $>$ & $>$ & $>$ & $>$ & $<$ & $>$ & $<$ & $>$ & $<$ \\ \hline
+\end{tabular}
+\end{center}
+
+\newpage
+
+\section{Moduly}
+
+\subsection{Řízení a lexikální analýza}
+\begin{itemize}
+    \item \textbf{\texttt{main.c}}: vstupní bod, který čte zdrojový kód ze \texttt{stdin} a postupně spouští parser (s limitem 10 hlášených chyb), sémantickou analýzu a generátor, a jejich výsledek vrací jako návratový kód překladače, zatímco \texttt{IFJcode26} jde na \texttt{stdout} a chybová hlášení na \texttt{stderr}.
+    \item \textbf{\texttt{scanner.c/.h}}: ručně psaný lexer, který tokeny vydává postupně na požádání a kromě literálů, identifikátorů, tagů \texttt{@main} a klíčových slov (hledaných v \texttt{hashmap}) sám vkládá tokeny \texttt{Newline}/\texttt{Indent}/\texttt{Dedent} pomocí zásobníku odsazení a hloubky závorek, a řetězce vrací v surové podobě včetně uvozovek (dekóduje je až generátor).
+    \item \textbf{\texttt{token.c/.h}}: výčet \texttt{TokenType} (včetně klíčových slov, která patří až rozšířením) se strukturou \texttt{Token} nesoucí hodnotu a pozici a tabulkou \texttt{TokenTypeToString} pro ladění.
+\end{itemize}
+
+\subsection{Syntaktická analýza}
+\begin{itemize}
+    \item \textbf{\texttt{parser.c/.h} (+ \texttt{parser\_internal.h})}: hlavička definuje celý model AST (unie \texttt{Node}, \texttt{Program}, \texttt{Parser}) a \texttt{parser.c} řídí překlad (kontrola prologu \texttt{import ifj26.*}, sběr funkcí na nejvyšší úrovni, počítání chyb a obnova přeskočením na konec řádku), zatímco \texttt{parser\_internal.h} sdílí interní funkce mezi dílčími soubory parseru.
+    \item \textbf{\texttt{function.c}} (rozhraní v \texttt{parser\_internal.h}): rekurzivní sestup pro hlavičku funkce (jméno, parametry včetně \texttt{()} jako jediného tokenu a koncové čárky, volitelný návratový typ) a její tělo, které je buď odsazený blok, nebo jediný výraz, a obsahuje i \texttt{parseType}.
+    \item \textbf{\texttt{scope.c}} (rozhraní v \texttt{parser\_internal.h}): čte odsazené bloky podle tokenů \texttt{Indent}/\texttt{Dedent}, vyžaduje v nich aspoň jeden příkaz a konstrukce mimo základní zadání (\texttt{for}, \texttt{match}, \texttt{def} uvnitř funkce\dots) ohlásí a přeskočí i s jejich odsazeným tělem.
+    \item \textbf{\texttt{statement.c}} (rozhraní v \texttt{parser\_internal.h}): parsuje jednotlivé příkazy (\texttt{val}/\texttt{var}, přiřazení rozpoznané pohledem na následující token, \texttt{return}, \texttt{if}/\texttt{else}, \texttt{while}, samostatný výraz), řeší oddělování středníky a hlídá, že příkaz nezačíná operátorem.
+    \item \textbf{\texttt{expression.c}} (rozhraní v \texttt{parser\_internal.h} a \texttt{prec\_stack.h}): precedenční syntaktická analýza výrazů s tabulkou $9 \times 9$ a redukcemi $E \to i \mid -E \mid (E) \mid E\ \text{op}\ E$, kde volání funkcí řeší rekurzivně mimo tabulku a \texttt{parseCondition} navíc vyžaduje, aby kořenem podmínky byl relační operátor.
+    \item \textbf{\texttt{prec\_stack.c/.h}}: pevný zásobník (256 prvků) pro precedenční analýzu, který drží terminály, zarážky \texttt{<} a hotové neterminály s uzly AST a při chybě po sobě uvolní vše, co na něm zbylo.
+    \item \textbf{\texttt{ast.c}} (rozhraní v \texttt{parser.h} a \texttt{parser\_internal.h}): správa paměti stromu, tedy konstruktory uzlů a rekurzivní uvolnění všech druhů uzlů včetně \texttt{For}, \texttt{Match}, \texttt{Lambda}, seznamů a datových tříd, které základní parser zatím nevytváří a které jsou tu připravené pro rozšíření.
+\end{itemize}
+
+\subsection{Sémantika a generování}
+\begin{itemize}
+    \item \textbf{\texttt{semantic.c/.h}}: sémantická analýza ve dvou průchodech (nejdřív se odvodí návratové typy funkcí bez deklarovaného typu, potom se zkontrolují funkce s explicitním typem), která kontroluje typy výrazů, rozsahy platnosti, volání a redefinice a vrací pouze kód chyby, takže typy do AST neukládá (proto je generátor musí zjišťovat až za běhu).
+    \item \textbf{\texttt{symtable.c/.h}}: tabulka symbolů jako hash tabulka pevné velikosti 101 buněk (hash DJB, otevřené adresování se stavy \texttt{EMPTY}/\texttt{USED}/\texttt{DELETED}), nad níž stojí zásobník rozsahů platnosti (až 64 úrovní) s hledáním od nejvnitřnějšího bloku, a předvyplnění vestavěných funkcí IFJ26.
+    \item \textbf{\texttt{generator.c/.h}}: generátor \texttt{IFJcode26}, který prochází AST a vypisuje kód na \texttt{stdout} tak, že všechny mezivýsledky drží na datovém zásobníku, typy rozlišuje za běhu instrukcí \texttt{TYPE}, vestavěné funkce rozepisuje přímo na místě volání a pro návěští \texttt{if}/\texttt{while} používá vlastní spojový zásobník převzatý z přednášky IAL.
+\end{itemize}
+
+\subsection{Pomocné datové struktury}
+\begin{itemize}
+    \item \textbf{\texttt{dArray.c/.h}}: dynamické pole ukazatelů \texttt{void *} s automatickým zvětšováním a volitelnou uvolňovací funkcí pro prvky, ve kterém AST drží seznamy příkazů, parametrů a argumentů.
+    \item \textbf{\texttt{dString.c/.h}}: dynamický řetězec s kapacitou (přidání znaku, kopie, porovnání s C řetězcem), do něhož scanner skládá lexémy a který nese hodnoty tokenů a jména v AST.
+    \item \textbf{\texttt{hashmap.c/.h}}: hash tabulka s řetězcovými klíči (hash s násobkem 131, otevřené adresování, automatické zvětšování), kterou používá jen scanner pro tabulku klíčových slov, takže symbolová tabulka je na ní nezávislá a má vlastní implementaci.
+    \item \textbf{\texttt{debug.c/.h}}: vykreslení AST jako textového stromu, které je v hotovém překladači nevyužité, protože funkce \texttt{debug\_printAST} nemá nikde žádné volání.
+\end{itemize}
+
+\subsection{Jen hlavičky}
+\begin{itemize}
+    \item \textbf{\texttt{types.h}}: výčet \texttt{DataType} sdílený parserem, sémantikou a tabulkou symbolů, který kromě \texttt{Int}/\texttt{Double}/\texttt{String}/\texttt{Unit} obsahuje i \texttt{Boolean}, \texttt{Unknown} a \texttt{Any} pro rozšíření a vestavěné funkce.
+    \item \textbf{\texttt{exitCode.h}}: výčet návratových kódů překladače (0--7, 10, 99) přesně podle specifikace.
+\end{itemize}
+
+\newpage
+
+\section{Využití AI}
+Nástroje umělé inteligence jsme využívali pro vysvětlování částí zadání a specifikace, které nám byly nejasné nebo také k dovysvětlení teorie ohledně problematiky překladačů. Ještě jsme tyto nástroje používali jako pomoc pro generování dílčích částí kódu a také při testování, kdy jsme umělou inteligenci využili pro vytváření jednotlivých testů.
+
+\vfill
+
+\begin{thebibliography}{9}
+
+\bibitem{ial_vyhledavani2}
+BURGETOVÁ, Ivana a HRANICKÝ, Radek. \textit{Vyhledávací tabulky II.} [přednáška z předmětu IAL, online].
+Brno: Fakulta informačních technologií VUT v Brně, 2026 [cit.~2026-11-26].
+70~s. Soubor \texttt{05\_2026\_Vyhledavani\_II.pdf}.
+
+\bibitem{ial_vyhledavani3}
+BURGETOVÁ, Ivana a HRANICKÝ, Radek. \textit{Vyhledávací tabulky III.} [přednáška z předmětu IAL, online].
+Brno: Fakulta informačních technologií VUT v Brně, 2026 [cit.~2026-11-26].
+39~s. Soubor \texttt{06\_2026\_Vyhledavani\_III.pdf}.
+
+\end{thebibliography}
+
+
+
+\end{document}
