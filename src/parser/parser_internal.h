@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  parser_internal.h - interní rozhraní syntaktického analyzátoru
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #ifndef _PARSER_INTERNAL_H_
 #define _PARSER_INTERNAL_H_
 

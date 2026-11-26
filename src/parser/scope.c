@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  scope.c - syntaktická analýza bloků
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "parser_internal.h"
 
 #include <assert.h>

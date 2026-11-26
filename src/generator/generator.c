@@ -1,7 +1,7 @@
-/**
-- Generátor cílového kódu IFJcode26
-- Autor: xtomsud00 (David Tomšů)
- *
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  generator.c - generátor cílového kódu IFJcode26
+ * Autor:   David Tomšů (xtomsud00)
  */
 
 #include "generator.h"

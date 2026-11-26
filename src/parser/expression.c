@@ -1,5 +1,9 @@
-/* Precedenční syntaktická analýza výrazů
- * Autor: Oleg Semenov (x239664)
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  expression.c - precedenční syntaktická analýza výrazů
+ * Autoři:  Oleg Semenov (x239664)
+ *          Mariana Akhmetshina (xakhmem00)
+ *          Daniel Nos (xnosda00)
  */
 
 #include <stdbool.h>
@@ -357,7 +361,7 @@ Node *parseExpression(Parser *parser)
                 /* volání funkce: identifikátor za kterým následuje '(' */
                 if (b == PREC_OPERAND &&
                     parser->current.type == TT_Identifier &&
-                    (parser->next.type == TT_LeftParenthesis || 
+                    (parser->next.type == TT_LeftParenthesis ||
                     parser->next.type == TT_L_Unit)) {
 
                     Node *call = parse_call(parser);

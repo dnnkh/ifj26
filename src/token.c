@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  token.c - tokeny lexikálního analyzátoru
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "token.h"
 
 const char *TokenTypeToString[] = {
@@ -11,7 +17,7 @@ const char *TokenTypeToString[] = {
     [TT_Identifier] = "Identifier",
 
     [TT_Tag] = "Tag",
-    
+
     [TT_Colon] = "Colon",
     [TT_Dot] = "Dot",
     [TT_LeftParenthesis] = "LeftParenthesis",

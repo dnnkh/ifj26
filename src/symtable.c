@@ -1,8 +1,9 @@
 /*
- * Projekt: IFJ26
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor:  symtable.c - tabulka symbolů (TRP s implicitním zřetězením)
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
+
 #include <stdlib.h>
 #include "symtable.h"
 #include <string.h>
@@ -23,12 +24,12 @@ typedef struct {
     SymbolData data;
 } Cell;
 
-struct symtable { 
+struct symtable {
     Cell cells[SYMTABLE_SIZE];
     int cell_count;
 };
 
-/* Hashovaci f-ce DJB - prevzato z: IAL, 
+/* Hashovaci f-ce DJB - prevzato z: IAL,
 prednaska Vyhledavaci tabulky III, slajd 13 */
 static unsigned long symtable_hash(const char *key)
 {
@@ -52,7 +53,7 @@ Symtable *symtable_create(void)
 
     }
     tabel->cell_count = 0;
-    return tabel;                          
+    return tabel;
 }
 
 SymbolData *symtable_search(Symtable *t, const char *key)
@@ -88,10 +89,10 @@ bool symtable_insert(Symtable *t, const char *key, SymbolData data)
                 return false;
             }
             strcpy(copy, key);
-            t->cells[index].key = copy;    
-            t->cells[index].data = data;     
+            t->cells[index].key = copy;
+            t->cells[index].data = data;
             t->cells[index].state = CELL_USED;
-            t->cell_count++;              
+            t->cell_count++;
             return true;
         }
         index = (index + 1) % SYMTABLE_SIZE;
@@ -112,12 +113,12 @@ bool symtable_delete(Symtable *t, const char *key)
             free(t->cells[index].key);
             free(t->cells[index].data.param_types);
             t->cells[index].key = NULL;
-            t->cells[index].data.param_types = NULL;   
+            t->cells[index].data.param_types = NULL;
             t->cells[index].state = CELL_DELETED;
             t->cell_count--;
             return true;
         }
-        index = (index + 1) % SYMTABLE_SIZE;        
+        index = (index + 1) % SYMTABLE_SIZE;
     }
     return false;
 }
@@ -142,7 +143,7 @@ ScopeStack *stack = malloc(sizeof(ScopeStack));
         return NULL;
     }
     stack->count = 0;
-    return stack;   
+    return stack;
 }
 
 bool scope_push(ScopeStack *s) {
@@ -185,11 +186,11 @@ SymbolData *scope_lookup(ScopeStack *s, const char *key){
     return NULL;
 }
 
-void scope_free(ScopeStack *s) { 
-    while (s->count > 0) { 
+void scope_free(ScopeStack *s) {
+    while (s->count > 0) {
     scope_pop(s);
-    } 
-    free(s); 
+    }
+    free(s);
 }
 
 static bool add_builtin(Symtable *t, const char *name, DataType ret,

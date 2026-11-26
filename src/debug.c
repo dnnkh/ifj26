@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  debug.c - ladicí výpis AST
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "debug.h"
 
 #include <assert.h>

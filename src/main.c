@@ -1,3 +1,10 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  main.c - hlavní program překladače
+ * Autoři:  Daniel Nos (xnosda00)
+ *          Mariana Akhmetshina (xakhmem00)
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 

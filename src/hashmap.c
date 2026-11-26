@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  hashmap.c - hashovací tabulka klíčových slov lexikálního analyzátoru
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "hashmap.h"
 
 #include <assert.h>
@@ -154,7 +160,7 @@ bool hashmap_insert(HashMap *table, const char *key, void *value) {
 void *hashmap_get(HashMap *table, char *key) {
     assert(table != NULL);
     assert(key != NULL);
-    
+
     size_t index;
     if (findSlot(table, key, &index)) {
         return table->slots[index].value;

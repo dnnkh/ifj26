@@ -1,11 +1,12 @@
 /*
- * Soubor: Sémantická analýza 
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  semantic.c - sémantická analýza
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
 
 #include "semantic.h"
-#include "parser.h"    
-#include "symtable.h"  
+#include "parser.h"
+#include "symtable.h"
 #include <stdbool.h>
 #include "exitCode.h"
 #include <stdlib.h>
@@ -136,7 +137,7 @@ static DataType sem_expr_type(SemContext *ctx, Node *node)
 
             return result;
             }
-            
+
         case UnaryOperation: {
             DataType operand = sem_expr_type(ctx, node->unary.operand);
             if (operand == Type_Unknown) {
@@ -154,25 +155,25 @@ static DataType sem_expr_type(SemContext *ctx, Node *node)
             SymbolData *fn = symtable_search(
                 ctx->functions, node->functionCall.name->string
                 );
-                
+
                 if (fn == NULL) {
                     sem_set_error(ctx, UndefinedSymbol);
                     return Type_Unknown;
                 }
-                
+
                 size_t argc = array_length(node->functionCall.arguments);
                 if (fn->param_count < 0 || argc != (size_t)fn->param_count) {
                     sem_set_error(ctx, ArgumentError);
                     return Type_Unknown;
                 }
-                
+
                 for (size_t i = 0; i < argc; i++) {
                     Node *arg = array_get(node->functionCall.arguments, i);
                     DataType actual = sem_expr_type(ctx, arg);
                     if (actual == Type_Unknown) {
                         return Type_Unknown;
                     }
-                    
+
                     if (!sem_compatible(fn->param_types[i], actual)) {
                         sem_set_error(ctx, ArgumentError);
                         return Type_Unknown;

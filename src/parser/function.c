@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  function.c - syntaktická analýza definic funkcí
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "parser_internal.h"
 
 #include <assert.h>

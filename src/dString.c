@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  dString.c - dynamický řetězec
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "dString.h"
 
 #include <assert.h>

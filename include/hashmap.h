@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  hashmap.h - hashovací tabulka klíčových slov (rozhraní)
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #ifndef _HASHMAP_H_
 #define _HASHMAP_H_
 

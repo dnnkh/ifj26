@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  scanner.c - lexikální analyzátor
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "scanner.h"
 
 #include <assert.h>
@@ -284,10 +290,10 @@ static char *processLineStart(Scanner *scanner, Token *token, bool *producedToke
             while (array_length(scanner->indentStack) > count) {
                 array_pop(scanner->indentStack);
             }
-            
+
             setToken(scanner, token, TT_UnIndent, NULL, true);
             *producedToken = true;
-            
+
             scanner->lineHasToken = true;
             scanner->remainingUnIndents--;
 
@@ -321,7 +327,7 @@ static char *processIndentation(Scanner *scanner, Token *token, bool *producedTo
             *producedToken = true;
 
             scanner->remainingUnIndents--;
-            
+
             return NULL;
         }
 
@@ -365,7 +371,7 @@ static char *processIndentation(Scanner *scanner, Token *token, bool *producedTo
 
                 setToken(scanner, token, TT_UnIndent, NULL, true);
                 *producedToken = true;
-                
+
                 scanner->remainingUnIndents--;
 
                 return NULL;

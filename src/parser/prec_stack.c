@@ -1,7 +1,9 @@
 /*
- * Soubor: zásobník pro precedenční syntaktickou analýzu
- * Autor: Oleg Semenov (x239664)
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  prec_stack.c - zásobník pro precedenční syntaktickou analýzu
+ * Autor:   Oleg Semenov (x239664)
  */
+
 #include "prec_stack.h"
 
 void stack_init(PrecStack *s)

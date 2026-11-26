@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  dArray.c - dynamické pole
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "dArray.h"
 
 #include <assert.h>
@@ -7,12 +13,12 @@
 #define MIN_CAPACITY 1
 
 Array *array_new(size_t capacity) {
-    
+
     Array *array = malloc(sizeof(Array));
     if (!array) {
         return NULL;
     }
-    
+
     array->capacity = capacity;
     if (capacity < MIN_CAPACITY) {
         array->capacity = MIN_CAPACITY;

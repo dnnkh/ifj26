@@ -1,5 +1,5 @@
 /*
- * Projekt: IFJ26
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
  * Soubor:  symtable.h - tabulka symbolů (rozhraní)
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
@@ -17,12 +17,12 @@ typedef enum {
     SYM_FUNCTION
 } SymbolKind;
 
-/* informace o symbolu */ 
+/* informace o symbolu */
 typedef struct {
  DataType type;
     SymbolKind kind;
     bool modifiable;
-    int param_count; 
+    int param_count;
     DataType *param_types;
  } SymbolData;
 
@@ -35,7 +35,7 @@ Symtable *symtable_create(void);
 /* vyhleda symbol podle jmena */
 SymbolData *symtable_search(Symtable *t, const char *key);
 
-/* vlozi novy symbol. 
+/* vlozi novy symbol.
 vraci false pokud uz existuje nebo neni misto/pamet */
 bool symtable_insert(Symtable *t, const char *key, SymbolData data);
 
@@ -50,11 +50,11 @@ typedef struct scope_stack ScopeStack;
 /* vytvori prazdny zasobnik rozsahu platnosti */
 ScopeStack *scope_create(void);
 
-/* vstup do noveho bloku: 
+/* vstup do noveho bloku:
 prida tabulku na vrchol */
 bool scope_push(ScopeStack *s);
 
-/* vystup z bloku: 
+/* vystup z bloku:
 odstrani a uvolni tabulku na vrcholu */
 void scope_pop(ScopeStack *s);
 

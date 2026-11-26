@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  parser.h - syntaktický analyzátor a uzly AST (rozhraní)
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #ifndef _PARSER_H_
 #define _PARSER_H_
 

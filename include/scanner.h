@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  scanner.h - lexikální analyzátor (rozhraní)
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #ifndef _SCANNER_H_
 #define _SCANNER_H_
 

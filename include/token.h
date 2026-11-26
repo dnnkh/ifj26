@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  token.h - tokeny lexikálního analyzátoru (rozhraní)
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #ifndef _TOKEN_H_
 #define _TOKEN_H_
 

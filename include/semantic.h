@@ -1,5 +1,6 @@
 /*
- * Soubor:  Sémantická analýza 
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  semantic.h - sémantická analýza (rozhraní)
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
 

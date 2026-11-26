@@ -1,3 +1,9 @@
+/*
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  parser.c - syntaktický analyzátor (rekurzivní sestup)
+ * Autor:   Daniel Nos (xnosda00)
+ */
+
 #include "parser_internal.h"
 
 #include <assert.h>

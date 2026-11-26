@@ -1,6 +1,6 @@
 /*
- * Soubor:  types.h - datové typy jazyka IFJ26 
- (sdílené parserem i tabulkou symbolů)
+ * Projekt: Implementace překladače imperativního jazyka IFJ26
+ * Soubor:  types.h - datové typy jazyka IFJ26 (sdílené parserem i tabulkou symbolů)
  * Autor:   Mariana Akhmetshina (xakhmem00)
  */
 
