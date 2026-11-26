@@ -1,0 +1,12 @@
+import ifj26.*
+
+@main def main(): Unit =
+  val a = 5
+  if a > 3 then
+    print("vetsi\n")
+  else
+    print("mensi\n")
+  if a == 4 then
+    print("ctyri\n")
+  else
+    print("neni ctyri\n")

@@ -1,0 +1,9 @@
+import ifj26.*
+
+def plus1(n: Int) = n + 1
+
+@main def main(): Unit =
+  val x = plus1(9)
+  val y = x * 2
+  print(y)
+  print("\n")

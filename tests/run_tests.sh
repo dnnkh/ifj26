@@ -10,6 +10,7 @@ pass=0
 fail=0
 
 for test in "$DIR"/*/*.ifj; do
+    [ -f "${test%.ifj}.code" ] || continue
     expected=$(cat "${test%.ifj}.code")
     "$COMPILER" < "$test" > /dev/null 2>&1
     got=$?
