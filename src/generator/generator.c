@@ -6,6 +6,7 @@
 
 #include "generator.h"
 #include <string.h>
+#include <stdbool.h>
 
 /*Zásobník podle 5. přednášky IAL*/
 
@@ -55,7 +56,7 @@ void DisposeStack(TStack *s)
 
 static void pushLabel(TStack *s, LabelKind kind, int id)
 {
-     TData d = {.label = {kind, id}};
+    TData d = {.label = {kind, id}};
     Push(s, d);
 }
 
@@ -72,15 +73,63 @@ static const char *getCurrentFuncPrefix(void)
     return "global";
 }
 
-// funkce vytiskne řetězec ve formátu pro jazyk IFJcode26 s předponou string@
+// funkce vytiskne řetězcový literál ve formátu pro jazyk IFJcode26 s předponou string@
 static void printEscapedString(const char *raw)
 {
     printf("string@");
     if (!raw)
         return;
-    for (size_t i = 0; raw[i] != '\0'; i++)
+
+    size_t len = strlen(raw);
+    size_t start = 0;
+    size_t end = len;
+    bool multiline = false;
+
+    if (len >= 6 && strncmp(raw, "\"\"\"", 3) == 0 && strncmp(raw + len - 3, "\"\"\"", 3) == 0)
+    {
+        start = 3;
+        end = len - 3;
+        multiline = true;
+    }
+    else if (len >= 2 && raw[0] == '"' && raw[len - 1] == '"')
+    {
+        start = 1;
+        end = len - 1;
+    }
+
+    for (size_t i = start; i < end; i++)
     {
         unsigned char c = (unsigned char)raw[i];
+
+        if (!multiline && c == '\\' && i + 1 < end)
+        {
+            switch (raw[i + 1])
+            {
+            case 'n':
+                c = '\n';
+                i++;
+                break;
+            case 'r':
+                c = '\r';
+                i++;
+                break;
+            case 't':
+                c = '\t';
+                i++;
+                break;
+            case '"':
+                c = '"';
+                i++;
+                break;
+            case '\\':
+                c = '\\';
+                i++;
+                break;
+            default:
+                break;
+            }
+        }
+
         if (c <= 32 || c == 35 || c == 92)
         {
             printf("\\%03u", (unsigned int)c);
@@ -126,6 +175,60 @@ static void printNumericPromotion(int id)
     printf("LABEL $$%s$prom$%d$ok\n", fn, id);
 }
 
+/* Implicitní konverze Int -> Double na vrcholu datového zásobníku.
+   Hodnota se změní jen tehdy, pokud je za běhu typu int; ostatní typy projdou beze změny. */
+static void printCoerceTopToDouble(void)
+{
+    const char *fn = getCurrentFuncPrefix();
+    int id = labelCounter++;
+    printf("POPS GF@$op1\n");
+    printf("TYPE GF@$t1 GF@$op1\n");
+    printf("JUMPIFNEQ $$%s$cvt$%d$end GF@$t1 string@int\n", fn, id);
+    printf("INT2FLOAT GF@$op1 GF@$op1\n");
+    printf("LABEL $$%s$cvt$%d$end\n", fn, id);
+    printf("PUSHS GF@$op1\n");
+}
+
+/* Přiřazení hodnoty z vrcholu zásobníku do proměnné. Typ proměnné je po celou dobu její
+   platnosti neměnný, takže pokud proměnná aktuálně obsahuje float a přiřazuje se int,
+   jde o implicitní konverzi Int -> Double. */
+static void printAssignToVariable(const char *name)
+{
+    const char *fn = getCurrentFuncPrefix();
+    int id = labelCounter++;
+    printf("POPS GF@$op1\n");
+    printf("TYPE GF@$t1 LF@%s\n", name);
+    printf("JUMPIFNEQ $$%s$asg$%d$end GF@$t1 string@float\n", fn, id);
+    printf("TYPE GF@$t1 GF@$op1\n");
+    printf("JUMPIFNEQ $$%s$asg$%d$end GF@$t1 string@int\n", fn, id);
+    printf("INT2FLOAT GF@$op1 GF@$op1\n");
+    printf("LABEL $$%s$asg$%d$end\n", fn, id);
+    printf("MOVE LF@%s GF@$op1\n", name);
+}
+
+/* Program, který se právě generuje (potřebný pro zjištění typů parametrů volané funkce) */
+static Program *currentProgram = NULL;
+
+/* najde definici uživatelské funkce podle jména, jinak vrací NULL */
+static Node *findFunction(const char *name)
+{
+    if (!currentProgram || !name)
+        return NULL;
+    Array *stmts = currentProgram->globalScope.scope.statements;
+    if (!stmts)
+        return NULL;
+    for (size_t i = 0; i < array_length(stmts); i++)
+    {
+        Node *n = array_get(stmts, i);
+        if (n && n->type == FunctionDeclaration && n->function.name &&
+            strcmp(n->function.name->string, name) == 0)
+        {
+            return n;
+        }
+    }
+    return NULL;
+}
+
 static bool isBuiltinFunction(String *name)
 {
     return string_compare(name, "print") ||
@@ -135,7 +238,7 @@ static bool isBuiltinFunction(String *name)
            string_compare(name, "toStr") ||
            string_compare(name, "toInt") ||
            string_compare(name, "strLength") ||
-           string_compare(name, "substr") ||
+           string_compare(name, "subStr") ||
            string_compare(name, "ord") ||
            string_compare(name, "chr");
     /* TODO (ROZŠÍŘENÍ):
@@ -237,7 +340,7 @@ static void printBuiltinFunction(Node *callNode)
         printf("PUSHS int@-1\n");
         printf("LABEL $$%s$ord$%d$end\n", fn, id);
     }
-    else if (string_compare(name, "substr"))
+    else if (string_compare(name, "subStr"))
     {
         printf("POPS GF@$op3\n");
         printf("POPS GF@$op2\n");
@@ -396,10 +499,27 @@ static void PostOrderGenerate(Node *node)
 
         if (node->functionCall.arguments)
         {
+            bool builtin = isBuiltinFunction(node->functionCall.name);
+            Node *callee = builtin ? NULL : findFunction(node->functionCall.name->string);
             size_t argCount = array_length(node->functionCall.arguments);
             for (size_t i = 0; i < argCount; i++)
             {
                 PostOrderGenerate(array_get(node->functionCall.arguments, i));
+
+                /* implicitní konverze Int -> Double u parametru typu Double */
+                bool toDouble = false;
+                if (builtin)
+                {
+                    toDouble = (i == 0 && string_compare(node->functionCall.name, "toInt"));
+                }
+                else if (callee && callee->function.parameters &&
+                         i < array_length(callee->function.parameters))
+                {
+                    Parameter *p = array_get(callee->function.parameters, i);
+                    toDouble = (p->type == Type_Double);
+                }
+                if (toDouble)
+                    printCoerceTopToDouble();
             }
         }
         if (isBuiltinFunction(node->functionCall.name))
@@ -417,13 +537,15 @@ static void PostOrderGenerate(Node *node)
 
     case VariableDeclaration:
         PostOrderGenerate(node->variable.initializer);
+        if (node->variable.hasType && node->variable.type == Type_Double)
+            printCoerceTopToDouble();
         printf("POPS LF@%s\n", node->variable.name->string);
         printf("PUSHS nil@nil\n");
         break;
 
     case Assignment:
         PostOrderGenerate(node->assignment.value);
-        printf("POPS LF@%s\n", node->assignment.name->string);
+        printAssignToVariable(node->assignment.name->string);
         printf("PUSHS nil@nil\n");
         break;
 
@@ -445,6 +567,11 @@ static void PostOrderGenerate(Node *node)
         {
             printf("POPS GF@$t1\n");
             printf("PUSHS nil@nil\n");
+        }
+        else if (currentFunc && currentFunc->function.hasReturnType &&
+                 currentFunc->function.returnType == Type_Double)
+        {
+            printCoerceTopToDouble();
         }
         printf("RETURN\n");
         break;
@@ -678,6 +805,11 @@ void PreOrderGenerate(TStack *s, Node *root)
             printf("POPS GF@$t1\n");
             printf("PUSHS nil@nil\n");
         }
+        else if (root->function.hasReturnType && root->function.returnType == Type_Double)
+        {
+            /* implicitní návratová hodnota (poslední výraz těla) typu Int -> Double */
+            printCoerceTopToDouble();
+        }
 
         if (root->function.isMain)
         {
@@ -811,9 +943,12 @@ bool generateCode(Program *program)
     TStack s;
     InitStack(&s);
     currentFunc = NULL;
+    currentProgram = program;
     labelCounter = 0;
 
     PreOrderGenerate(&s, &program->globalScope);
+
+    currentProgram = NULL;
 
     DisposeStack(&s);
     return true;
