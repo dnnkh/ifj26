@@ -1,0 +1,15 @@
+import ifj26.*
+
+def dvakrat(x: Int): Int =
+  return x * 2
+
+@main def main(): Unit =
+  var i = 0
+  while dvakrat(i) < 6 do
+    i = i + 1
+  print(i)
+  print("\n")
+  if dvakrat(i) + 1 == 7 then
+    print("ano\n")
+  else
+    print("ne\n")
