@@ -7,15 +7,15 @@
 #ifndef _SCANNER_H_
 #define _SCANNER_H_
 
-#include <stddef.h>
-#include <stdbool.h>
 #include "dArray.h"
 #include "dString.h"
-#include "token.h"
 #include "hashmap.h"
+#include "token.h"
+#include <stdbool.h>
+#include <stddef.h>
 
 typedef struct {
-    HashMap *keywords;
+    HashMap* keywords;
 
     bool reading;
 
@@ -24,19 +24,19 @@ typedef struct {
 
     char current;
     char next;
-    String *word;
+    String* word;
 
     bool lineHasToken;
     int bracketDepth;
 
-    Array *indentStack;
+    Array* indentStack;
     size_t remainingUnIndents;
 
     Token token;
 } Scanner;
 
-Scanner *scanner_new();
-void scanner_free(Scanner *scanner);
-char *scanner_nextToken(Scanner *scanner, Token *token);
+Scanner* scanner_new();
+void scanner_free(Scanner* scanner);
+char* scanner_nextToken(Scanner* scanner, Token* token);
 
 #endif

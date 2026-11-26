@@ -9,6 +9,6 @@
 
 #include "parser.h"
 
-void debug_printAST(Program *program);
+void debug_printAST(Program* program);
 
 #endif

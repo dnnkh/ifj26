@@ -7,16 +7,17 @@
 #include "dString.h"
 
 #include <assert.h>
-#include <stdlib.h>
-#include <stdio.h>
-#include <stdint.h>
-#include <string.h>
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define MIN_CAPACITY 1
 
-String* string_new(size_t capacity) {
-    String *string = malloc(sizeof(String));
+String* string_new(size_t capacity)
+{
+    String* string = malloc(sizeof(String));
     if (!string) {
         return NULL;
     }
@@ -35,21 +36,24 @@ String* string_new(size_t capacity) {
     return string;
 }
 
-void string_clear(String *string) {
+void string_clear(String* string)
+{
     assert(string != NULL);
 
     string->length = 0;
     string->string[0] = '\0';
 }
 
-void string_free(String *string) {
+void string_free(String* string)
+{
     assert(string != NULL);
 
     free(string->string);
     free(string);
 }
 
-bool string_appendChar(String *string, char character) {
+bool string_appendChar(String* string, char character)
+{
     assert(string != NULL);
 
     if (string->length >= string->capacity) {
@@ -59,7 +63,7 @@ bool string_appendChar(String *string, char character) {
 
         size_t newCapacity = string->capacity * 2;
 
-        char *newCharacters = realloc(string->string, newCapacity + 1);
+        char* newCharacters = realloc(string->string, newCapacity + 1);
         if (!newCharacters) {
             return false;
         }
@@ -76,10 +80,11 @@ bool string_appendChar(String *string, char character) {
     return true;
 }
 
-String* string_copy(String *string) {
+String* string_copy(String* string)
+{
     assert(string != NULL);
 
-    String *copy = string_new(string->length);
+    String* copy = string_new(string->length);
     if (!copy) {
         return NULL;
     }
@@ -91,7 +96,8 @@ String* string_copy(String *string) {
     return copy;
 }
 
-bool string_compare(String *string, char *cString) {
+bool string_compare(String* string, char* cString)
+{
     assert(string != NULL);
     assert(cString != NULL);
 

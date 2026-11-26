@@ -8,22 +8,24 @@
 
 #include <assert.h>
 
-static bool isUnsupportedStatement(TokenType type) {
+static bool isUnsupportedStatement(TokenType type)
+{
     switch (type) {
-        case TT_K_for:
-        case TT_K_def:
-        case TT_K_match:
-        case TT_K_case:
-        case TT_K_class:
-        case TT_K_extension:
-        case TT_K_type:
-            return true;
-        default:
-            return false;
+    case TT_K_for:
+    case TT_K_def:
+    case TT_K_match:
+    case TT_K_case:
+    case TT_K_class:
+    case TT_K_extension:
+    case TT_K_type:
+        return true;
+    default:
+        return false;
     }
 }
 
-static bool skipUnsupported(Parser *parser) {
+static bool skipUnsupported(Parser* parser)
+{
     assert(parser != NULL);
 
     if (recoverToNewline(parser)) {
@@ -60,7 +62,8 @@ static bool skipUnsupported(Parser *parser) {
     return false;
 }
 
-static bool parseScopeItem(Parser *parser, Node *scope) {
+static bool parseScopeItem(Parser* parser, Node* scope)
+{
     assert(parser != NULL);
     assert(scope != NULL);
 
@@ -71,7 +74,7 @@ static bool parseScopeItem(Parser *parser, Node *scope) {
         return !skipUnsupported(parser);
     }
 
-    Node *statement = parseStatement(parser);
+    Node* statement = parseStatement(parser);
     if (!statement) {
         return !parserShouldStop(parser);
     }
@@ -85,7 +88,8 @@ static bool parseScopeItem(Parser *parser, Node *scope) {
     return true;
 }
 
-static Node *finishScope(Parser *parser, Node *scope, bool sawItem) {
+static Node* finishScope(Parser* parser, Node* scope, bool sawItem)
+{
     assert(parser != NULL);
     assert(scope != NULL);
 
@@ -98,10 +102,11 @@ static Node *finishScope(Parser *parser, Node *scope, bool sawItem) {
     return scope;
 }
 
-Node *parseScope(Parser *parser) {
+Node* parseScope(Parser* parser)
+{
     assert(parser != NULL);
 
-    Node *scope = node_new(parser, Scope);
+    Node* scope = node_new(parser, Scope);
     if (!scope) {
         return NULL;
     }
@@ -169,9 +174,7 @@ Node *parseScope(Parser *parser) {
         return finishScope(parser, scope, sawItem);
     }
 
-    while (parser->current.type != TT_Newline &&
-           parser->current.type != TT_EndOfFile &&
-           parser->current.type != TT_UnIndent) {
+    while (parser->current.type != TT_Newline && parser->current.type != TT_EndOfFile && parser->current.type != TT_UnIndent) {
         sawItem = true;
         if (!parseScopeItem(parser, scope)) {
             node_free(scope);
@@ -182,10 +185,11 @@ Node *parseScope(Parser *parser) {
     return finishScope(parser, scope, sawItem);
 }
 
-Node *parseExpressionBody(Parser *parser) {
+Node* parseExpressionBody(Parser* parser)
+{
     assert(parser != NULL);
 
-    Node *scope = node_new(parser, Scope);
+    Node* scope = node_new(parser, Scope);
     if (!scope) {
         return NULL;
     }
@@ -197,13 +201,13 @@ Node *parseExpressionBody(Parser *parser) {
         return NULL;
     }
 
-    Node *expression = parseExpression(parser);
+    Node* expression = parseExpression(parser);
     if (!expression) {
         node_free(scope);
         return NULL;
     }
 
-    Node *statement = node_new(parser, ExpressionStatement);
+    Node* statement = node_new(parser, ExpressionStatement);
     if (!statement) {
         node_free(expression);
         node_free(scope);
@@ -219,10 +223,7 @@ Node *parseExpressionBody(Parser *parser) {
         return NULL;
     }
 
-    if (parser->current.type != TT_Newline &&
-        parser->current.type != TT_EndOfFile &&
-        parser->current.type != TT_UnIndent
-    ) {
+    if (parser->current.type != TT_Newline && parser->current.type != TT_EndOfFile && parser->current.type != TT_UnIndent) {
         reportSyntaxError(parser, "Expected a single expression in the function body.");
         node_free(scope);
         return NULL;

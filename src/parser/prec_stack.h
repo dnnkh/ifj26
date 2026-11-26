@@ -6,8 +6,8 @@
 
 #ifndef PREC_STACK_H
 #define PREC_STACK_H
-#include <stdbool.h>
 #include "parser_internal.h"
+#include <stdbool.h>
 #define PREC_STACK_MAX 256
 
 /* Symboly precedenční tabulky */
@@ -35,7 +35,7 @@ typedef struct {
     PrecItemType type;
     PrecSymbol symbol;
     Token token;
-    Node *node;
+    Node* node;
 } PrecItem;
 
 /* Zásobník PSA */
@@ -45,18 +45,18 @@ typedef struct {
 } PrecStack;
 
 /* Inicializuje zásobník a vloží na dno symbol $ */
-void stack_init(PrecStack *s);
+void stack_init(PrecStack* s);
 
 /* Vloží prvek na vrchol */
-bool stack_push(PrecStack *s, PrecItem item);
+bool stack_push(PrecStack* s, PrecItem item);
 
 /* Vrací nejvyšší terminál na zásobníku */
-PrecItem *stack_top_terminal(PrecStack *s);
+PrecItem* stack_top_terminal(PrecStack* s);
 
 /* Vloží zarážku < hned za nejvyšší terminál */
-bool stack_insert_marker(PrecStack *s);
+bool stack_insert_marker(PrecStack* s);
 
 /* Uvolní všechny prvky zásobníku */
-void stack_free(PrecStack *s);
+void stack_free(PrecStack* s);
 
 #endif

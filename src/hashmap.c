@@ -7,17 +7,18 @@
 #include "hashmap.h"
 
 #include <assert.h>
-#include <stdlib.h>
-#include <string.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define START_CAPACITY 16
 
-static Slot* allocateSlots(HashMap *table, size_t capacity) {
+static Slot* allocateSlots(HashMap* table, size_t capacity)
+{
     assert(table != NULL);
 
-    Slot *slots = malloc(capacity * sizeof(Slot));
+    Slot* slots = malloc(capacity * sizeof(Slot));
     if (!slots) {
         free(slots);
         return NULL;
@@ -31,7 +32,8 @@ static Slot* allocateSlots(HashMap *table, size_t capacity) {
     return slots;
 }
 
-static size_t hash(const char *key) {
+static size_t hash(const char* key)
+{
     assert(key != NULL);
     size_t hash = 0;
 
@@ -42,7 +44,8 @@ static size_t hash(const char *key) {
     return hash;
 }
 
-static bool findSlot(HashMap *table, const char *key, size_t *index) {
+static bool findSlot(HashMap* table, const char* key, size_t* index)
+{
     assert(table != NULL);
     size_t i = hash(key) % table->capacity;
 
@@ -60,7 +63,8 @@ static bool findSlot(HashMap *table, const char *key, size_t *index) {
     return false;
 }
 
-static bool grow(HashMap *table) {
+static bool grow(HashMap* table)
+{
     assert(table != NULL);
 
     if (table->capacity > SIZE_MAX / 2) {
@@ -68,7 +72,7 @@ static bool grow(HashMap *table) {
     }
 
     size_t newCapacity = table->capacity * 2;
-    Slot *newSlots = allocateSlots(table, newCapacity);
+    Slot* newSlots = allocateSlots(table, newCapacity);
     if (!newSlots) {
         return false;
     }
@@ -94,8 +98,9 @@ static bool grow(HashMap *table) {
     return true;
 }
 
-HashMap *hashmap_new() {
-    HashMap *table = malloc(sizeof(HashMap));
+HashMap* hashmap_new()
+{
+    HashMap* table = malloc(sizeof(HashMap));
     if (!table) {
         return NULL;
     }
@@ -112,7 +117,8 @@ HashMap *hashmap_new() {
     return table;
 }
 
-void hashmap_free(HashMap *table) {
+void hashmap_free(HashMap* table)
+{
     assert(table != NULL);
 
     for (size_t i = 0; i < table->capacity; i++) {
@@ -123,7 +129,8 @@ void hashmap_free(HashMap *table) {
     free(table);
 }
 
-bool hashmap_insert(HashMap *table, const char *key, void *value) {
+bool hashmap_insert(HashMap* table, const char* key, void* value)
+{
     assert(table != NULL);
     assert(key != NULL);
 
@@ -144,7 +151,7 @@ bool hashmap_insert(HashMap *table, const char *key, void *value) {
 
     // Copy key
     size_t length = strlen(key) + 1;
-    char *keyCopy = malloc(length);
+    char* keyCopy = malloc(length);
     if (!keyCopy) {
         return false;
     }
@@ -157,7 +164,8 @@ bool hashmap_insert(HashMap *table, const char *key, void *value) {
     return true;
 }
 
-void *hashmap_get(HashMap *table, char *key) {
+void* hashmap_get(HashMap* table, char* key)
+{
     assert(table != NULL);
     assert(key != NULL);
 

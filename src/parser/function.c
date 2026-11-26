@@ -9,36 +9,38 @@
 #include <assert.h>
 #include <stdlib.h>
 
-bool parseType(Parser *parser, DataType *type) {
+bool parseType(Parser* parser, DataType* type)
+{
     assert(parser != NULL);
     assert(type != NULL);
 
     switch (parser->current.type) {
-        case TT_K_Int:
-            *type = Type_Int;
-            break;
-        case TT_K_Double:
-            *type = Type_Double;
-            break;
-        case TT_K_String:
-            *type = Type_String;
-            break;
-        case TT_K_Unit:
-            *type = Type_Unit;
-            break;
-        default:
-            reportSyntaxError(parser, "Expected a type.");
-            recoverToNewline(parser);
-            return false;
+    case TT_K_Int:
+        *type = Type_Int;
+        break;
+    case TT_K_Double:
+        *type = Type_Double;
+        break;
+    case TT_K_String:
+        *type = Type_String;
+        break;
+    case TT_K_Unit:
+        *type = Type_Unit;
+        break;
+    default:
+        reportSyntaxError(parser, "Expected a type.");
+        recoverToNewline(parser);
+        return false;
     }
 
     return !advance(parser);
 }
 
-static Array *parseParameters(Parser *parser) {
+static Array* parseParameters(Parser* parser)
+{
     assert(parser != NULL);
 
-    Array *parameters = array_new(4);
+    Array* parameters = array_new(4);
     if (!parameters) {
         reportInternalError(parser, "Out of memory.");
         return NULL;
@@ -73,7 +75,7 @@ static Array *parseParameters(Parser *parser) {
             return NULL;
         }
 
-        Parameter *parameter = malloc(sizeof(Parameter));
+        Parameter* parameter = malloc(sizeof(Parameter));
         if (!parameter) {
             reportInternalError(parser, "Out of memory.");
             array_free(parameters, freeParameter);
@@ -157,7 +159,8 @@ static Array *parseParameters(Parser *parser) {
     return parameters;
 }
 
-Node *parseFunction(Parser *parser, bool isMain) {
+Node* parseFunction(Parser* parser, bool isMain)
+{
     assert(parser != NULL);
 
     if (advance(parser)) {
@@ -170,7 +173,7 @@ Node *parseFunction(Parser *parser, bool isMain) {
         return NULL;
     }
 
-    Node *function = node_new(parser, FunctionDeclaration);
+    Node* function = node_new(parser, FunctionDeclaration);
     if (!function) {
         return NULL;
     }

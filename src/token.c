@@ -6,7 +6,7 @@
 
 #include "token.h"
 
-const char *TokenTypeToString[] = {
+const char* TokenTypeToString[] = {
     [TT_EndOfFile] = "EndOfFile",
     [TT_Error] = "Error",
 

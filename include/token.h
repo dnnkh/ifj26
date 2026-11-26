@@ -70,11 +70,11 @@ typedef enum {
     TT_K_type,
 } TokenType;
 
-extern const char *TokenTypeToString[];
+extern const char* TokenTypeToString[];
 
 typedef struct {
     TokenType type;
-    String *value;
+    String* value;
     size_t row;
     size_t column;
 } Token;

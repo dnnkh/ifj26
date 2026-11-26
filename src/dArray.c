@@ -12,9 +12,10 @@
 
 #define MIN_CAPACITY 1
 
-Array *array_new(size_t capacity) {
+Array* array_new(size_t capacity)
+{
 
-    Array *array = malloc(sizeof(Array));
+    Array* array = malloc(sizeof(Array));
     if (!array) {
         return NULL;
     }
@@ -24,7 +25,7 @@ Array *array_new(size_t capacity) {
         array->capacity = MIN_CAPACITY;
     }
 
-    if (array->capacity > SIZE_MAX / sizeof(void *)) {
+    if (array->capacity > SIZE_MAX / sizeof(void*)) {
         free(array);
         return NULL;
     }
@@ -40,7 +41,8 @@ Array *array_new(size_t capacity) {
     return array;
 }
 
-void array_free(Array *array, void (*freeFunction)(void *)) {
+void array_free(Array* array, void (*freeFunction)(void*))
+{
     assert(array != NULL);
 
     if (freeFunction != NULL) {
@@ -53,7 +55,8 @@ void array_free(Array *array, void (*freeFunction)(void *)) {
     free(array);
 }
 
-bool array_append(Array *array, void *item) {
+bool array_append(Array* array, void* item)
+{
     assert(array != NULL);
 
     if (array->length >= array->capacity) {
@@ -66,7 +69,7 @@ bool array_append(Array *array, void *item) {
             return false;
         }
 
-        void **items = realloc(array->items, newCapacity * sizeof(*items));
+        void** items = realloc(array->items, newCapacity * sizeof(*items));
         if (!items) {
             return false;
         }
@@ -79,7 +82,8 @@ bool array_append(Array *array, void *item) {
     return true;
 }
 
-bool array_set(Array *array, size_t index, void *item) {
+bool array_set(Array* array, size_t index, void* item)
+{
     assert(array != NULL);
 
     if (index >= array->length) {
@@ -90,7 +94,8 @@ bool array_set(Array *array, size_t index, void *item) {
     return true;
 }
 
-void *array_get(const Array *array, size_t index) {
+void* array_get(const Array* array, size_t index)
+{
     assert(array != NULL);
 
     if (index >= array->length) {
@@ -100,7 +105,8 @@ void *array_get(const Array *array, size_t index) {
     return array->items[index];
 }
 
-void *array_pop(Array *array) {
+void* array_pop(Array* array)
+{
     assert(array != NULL);
 
     if (array->length == 0) {
@@ -111,7 +117,8 @@ void *array_pop(Array *array) {
     return array->items[array->length];
 }
 
-void array_clear(Array *array, void (*freeFunction)(void *)) {
+void array_clear(Array* array, void (*freeFunction)(void*))
+{
     assert(array != NULL);
 
     if (freeFunction != NULL) {
@@ -123,7 +130,8 @@ void array_clear(Array *array, void (*freeFunction)(void *)) {
     array->length = 0;
 }
 
-size_t array_length(const Array *array) {
+size_t array_length(const Array* array)
+{
     assert(array != NULL);
 
     return array->length;

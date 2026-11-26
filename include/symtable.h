@@ -7,9 +7,8 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
-#include <stdbool.h>
 #include "types.h"
-
+#include <stdbool.h>
 
 /* druh symbolu */
 typedef enum {
@@ -19,55 +18,55 @@ typedef enum {
 
 /* informace o symbolu */
 typedef struct {
- DataType type;
+    DataType type;
     SymbolKind kind;
     bool modifiable;
     int param_count;
-    DataType *param_types;
- } SymbolData;
+    DataType* param_types;
+} SymbolData;
 
- /* tabulka symbolu */
+/* tabulka symbolu */
 typedef struct symtable Symtable;
 
 /* vytvori novou prazdnou tabulku, vraci NULL pri chybe */
-Symtable *symtable_create(void);
+Symtable* symtable_create(void);
 
 /* vyhleda symbol podle jmena */
-SymbolData *symtable_search(Symtable *t, const char *key);
+SymbolData* symtable_search(Symtable* t, const char* key);
 
 /* vlozi novy symbol.
 vraci false pokud uz existuje nebo neni misto/pamet */
-bool symtable_insert(Symtable *t, const char *key, SymbolData data);
+bool symtable_insert(Symtable* t, const char* key, SymbolData data);
 
 /* odstrani symbol */
-bool symtable_delete(Symtable *t, const char *key);
+bool symtable_delete(Symtable* t, const char* key);
 
 /* uvolni celou tabulku vcetne vsech jmen */
-void symtable_free(Symtable *t);
+void symtable_free(Symtable* t);
 
 typedef struct scope_stack ScopeStack;
 
 /* vytvori prazdny zasobnik rozsahu platnosti */
-ScopeStack *scope_create(void);
+ScopeStack* scope_create(void);
 
 /* vstup do noveho bloku:
 prida tabulku na vrchol */
-bool scope_push(ScopeStack *s);
+bool scope_push(ScopeStack* s);
 
 /* vystup z bloku:
 odstrani a uvolni tabulku na vrcholu */
-void scope_pop(ScopeStack *s);
+void scope_pop(ScopeStack* s);
 
 /*  vlozi symbol do aktualniho bloku */
-bool scope_insert(ScopeStack *s, const char *key, SymbolData data);
+bool scope_insert(ScopeStack* s, const char* key, SymbolData data);
 
 /* vyhleda symbol od nejvnitrnejsiho bloku k vnejsimu */
-SymbolData *scope_lookup(ScopeStack *s, const char *key);
+SymbolData* scope_lookup(ScopeStack* s, const char* key);
 
 /* uvolni cely zasobnik vcetne vsech tabulek */
-void scope_free(ScopeStack *s);
+void scope_free(ScopeStack* s);
 
 /* vlozi do tabulky vsechny vestavene funkce IFJ26 */
-bool symtable_add_builtins(Symtable *t);
+bool symtable_add_builtins(Symtable* t);
 
 #endif

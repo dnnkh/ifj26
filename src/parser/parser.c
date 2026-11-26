@@ -10,10 +10,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-Parser *parser_new(size_t maxErrors) {
+Parser* parser_new(size_t maxErrors)
+{
     assert(maxErrors > 0);
 
-    Parser *parser = malloc(sizeof(Parser));
+    Parser* parser = malloc(sizeof(Parser));
     if (!parser) {
         return NULL;
     }
@@ -22,8 +23,8 @@ Parser *parser_new(size_t maxErrors) {
     parser->maxErrors = maxErrors;
     parser->result = ParserResult_OK;
 
-    parser->current = (Token){TT_EndOfFile, NULL, 0, 0};
-    parser->next = (Token){TT_EndOfFile, NULL, 0, 0};
+    parser->current = (Token) { TT_EndOfFile, NULL, 0, 0 };
+    parser->next = (Token) { TT_EndOfFile, NULL, 0, 0 };
 
     parser->scanner = scanner_new();
     if (!parser->scanner) {
@@ -34,7 +35,8 @@ Parser *parser_new(size_t maxErrors) {
     return parser;
 }
 
-void parser_free(Parser *parser) {
+void parser_free(Parser* parser)
+{
     assert(parser != NULL);
 
     if (!parser) {
@@ -53,7 +55,8 @@ void parser_free(Parser *parser) {
     free(parser);
 }
 
-static bool recordError(Parser *parser, ParserResult error, size_t row, size_t column, char *message) {
+static bool recordError(Parser* parser, ParserResult error, size_t row, size_t column, char* message)
+{
     assert(parser != NULL);
     assert(message != NULL);
 
@@ -67,13 +70,15 @@ static bool recordError(Parser *parser, ParserResult error, size_t row, size_t c
     return error == ParserResult_InternalError || parser->errorCount >= parser->maxErrors;
 }
 
-bool parserShouldStop(Parser *parser) {
+bool parserShouldStop(Parser* parser)
+{
     assert(parser != NULL);
 
     return parser->result == ParserResult_InternalError || parser->errorCount >= parser->maxErrors;
 }
 
-static bool scanToken(Parser *parser, Token *token) {
+static bool scanToken(Parser* parser, Token* token)
+{
     assert(parser != NULL);
     assert(token != NULL);
 
@@ -82,7 +87,7 @@ static bool scanToken(Parser *parser, Token *token) {
         token->value = NULL;
     }
 
-    char *error = scanner_nextToken(parser->scanner, token);
+    char* error = scanner_nextToken(parser->scanner, token);
     if (error) {
         bool stop = recordError(parser, ParserResult_LexicalError, token->row, token->column, error);
 
@@ -97,7 +102,8 @@ static bool scanToken(Parser *parser, Token *token) {
     return false;
 }
 
-static bool scanNextToken(Parser *parser) {
+static bool scanNextToken(Parser* parser)
+{
     assert(parser != NULL);
 
     while (true) {
@@ -111,7 +117,8 @@ static bool scanNextToken(Parser *parser) {
     }
 }
 
-bool advance(Parser *parser) {
+bool advance(Parser* parser)
+{
     assert(parser != NULL);
 
     if (parserShouldStop(parser)) {
@@ -128,7 +135,8 @@ bool advance(Parser *parser) {
     return scanNextToken(parser);
 }
 
-static bool skipTo(Parser *parser, TokenType type) {
+static bool skipTo(Parser* parser, TokenType type)
+{
     assert(parser != NULL);
 
     while (parser->current.type != type && parser->current.type != TT_EndOfFile) {
@@ -144,7 +152,8 @@ static bool skipTo(Parser *parser, TokenType type) {
     return false;
 }
 
-static bool checkProlog(Parser *parser) {
+static bool checkProlog(Parser* parser)
+{
     assert(parser != NULL);
 
     while (parser->current.type == TT_Newline) {
@@ -218,16 +227,19 @@ static bool checkProlog(Parser *parser) {
     return false;
 }
 
-bool reportSyntaxError(Parser *parser, char *message) {
+bool reportSyntaxError(Parser* parser, char* message)
+{
     return recordError(parser, ParserResult_SyntaxError, parser->current.row, parser->current.column, message);
 }
 
-bool reportInternalError(Parser *parser, char *message) {
+bool reportInternalError(Parser* parser, char* message)
+{
     recordError(parser, ParserResult_InternalError, parser->current.row, parser->current.column, message);
     return true;
 }
 
-String *copyTokenValue(Parser *parser, Token *token) {
+String* copyTokenValue(Parser* parser, Token* token)
+{
     assert(parser != NULL);
     assert(token != NULL);
 
@@ -236,7 +248,7 @@ String *copyTokenValue(Parser *parser, Token *token) {
         return NULL;
     }
 
-    String *value = string_copy(token->value);
+    String* value = string_copy(token->value);
     if (!value) {
         reportInternalError(parser, "Out of memory.");
         return NULL;
@@ -245,7 +257,8 @@ String *copyTokenValue(Parser *parser, Token *token) {
     return value;
 }
 
-bool recoverToNewline(Parser *parser) {
+bool recoverToNewline(Parser* parser)
+{
     while (parser->current.type != TT_Newline && parser->current.type != TT_EndOfFile) {
         if (advance(parser)) {
             return true;
@@ -255,7 +268,8 @@ bool recoverToNewline(Parser *parser) {
     return false;
 }
 
-static bool parseProgram(Parser *parser, Program *program) {
+static bool parseProgram(Parser* parser, Program* program)
+{
     while (parser->current.type != TT_EndOfFile) {
         if (parser->result == ParserResult_InternalError || parser->errorCount >= parser->maxErrors) {
             return true;
@@ -302,7 +316,7 @@ static bool parseProgram(Parser *parser, Program *program) {
             continue;
         }
 
-        Node *function = parseFunction(parser, isMain);
+        Node* function = parseFunction(parser, isMain);
         if (!function) {
             if (parserShouldStop(parser)) {
                 return true;
@@ -323,7 +337,8 @@ static bool parseProgram(Parser *parser, Program *program) {
     return false;
 }
 
-ParserResult parser_parse(Parser *parser, Program *program) {
+ParserResult parser_parse(Parser* parser, Program* program)
+{
     assert(parser != NULL);
     assert(program != NULL);
 

@@ -12,8 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-typedef enum
-{
+typedef enum {
     LBL_NONE,
     LBL_IF_THEN_END,
     LBL_IF_ELSE_END,
@@ -30,29 +29,26 @@ typedef struct
 } Label;
 
 /* zásobník pro návěští, převzato z 5. přednášky IAL */
-typedef struct tdata
-{
+typedef struct tdata {
     Label label;
 } TData;
 
-typedef struct tselem
-{
+typedef struct tselem {
     TData data;
-    struct tselem *next;
+    struct tselem* next;
 } TSElem;
 
-typedef struct tstack
-{
-    TSElem *top;
+typedef struct tstack {
+    TSElem* top;
 } TStack;
 
-void InitStack(TStack *s);
-bool IsEmpty(const TStack *s);
-bool Push(TStack *s, TData d);
-void Pop(TStack *s);
-TData *TopPtr(TStack *s);
-void DisposeStack(TStack *s);
+void InitStack(TStack* s);
+bool IsEmpty(const TStack* s);
+bool Push(TStack* s, TData d);
+void Pop(TStack* s);
+TData* TopPtr(TStack* s);
+void DisposeStack(TStack* s);
 
-bool generateCode(Program *program);
+bool generateCode(Program* program);
 
 #endif

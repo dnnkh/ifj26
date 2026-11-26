@@ -25,18 +25,18 @@ typedef enum {
 } ParserResult;
 
 typedef struct {
-    String *name;
+    String* name;
     DataType type;
 } Parameter;
 
 typedef struct {
-    struct Node *pattern;
-    struct Node *guard;
-    struct Node *body;
+    struct Node* pattern;
+    struct Node* guard;
+    struct Node* body;
 } MatchCase;
 
 typedef struct {
-    String *name;
+    String* name;
     DataType type;
 } DataClassField;
 
@@ -67,113 +67,113 @@ typedef struct Node {
     NodeType type;
     union {
         struct {
-            Array *statements;
+            Array* statements;
         } scope;
 
         struct {
-            String *name;
+            String* name;
             bool isMain;
-            Array *parameters;
+            Array* parameters;
             bool hasReturnType;
             DataType returnType;
-            struct Node *body;
+            struct Node* body;
         } function;
 
         struct {
-            String *name;
+            String* name;
             bool isMutable;
             bool hasType;
             DataType type;
-            struct Node *initializer;
+            struct Node* initializer;
         } variable;
 
         struct {
-            String *name;
-            struct Node *value;
+            String* name;
+            struct Node* value;
         } assignment;
 
         struct {
-            struct Node *expression;
+            struct Node* expression;
         } expressionStatement;
 
         struct {
-            struct Node *value;
+            struct Node* value;
         } returnStatement;
 
         struct {
-            struct Node *condition;
-            struct Node *thenBody;
-            struct Node *elseBody;
+            struct Node* condition;
+            struct Node* thenBody;
+            struct Node* elseBody;
             bool isExpression;
         } ifStatement;
 
         struct {
-            struct Node *condition;
-            struct Node *body;
+            struct Node* condition;
+            struct Node* body;
         } whileStatement;
 
         struct {
-            String *variable;
-            struct Node *from;
-            struct Node *to;
-            struct Node *step;
+            String* variable;
+            struct Node* from;
+            struct Node* to;
+            struct Node* step;
             bool inclusive;
-            Array *guards;
-            struct Node *body;
+            Array* guards;
+            struct Node* body;
         } forStatement;
 
         struct {
             DataType type;
-            String *value;
+            String* value;
         } literal;
 
         struct {
-            String *name;
+            String* name;
         } variableReference;
 
         struct {
-            String *name;
-            Array *arguments;
+            String* name;
+            Array* arguments;
         } functionCall;
 
         struct {
             TokenType operator;
-            struct Node *operand;
+            struct Node* operand;
         } unary;
 
         struct {
             TokenType operator;
-            struct Node *left;
-            struct Node *right;
+            struct Node* left;
+            struct Node* right;
         } binary;
 
         struct {
-            struct Node *object;
-            String *field;
+            struct Node* object;
+            String* field;
         } fieldAccess;
 
         struct {
-            struct Node *object;
-            struct Node *index;
+            struct Node* object;
+            struct Node* index;
         } indexAccess;
 
         struct {
-            Array *elements;
+            Array* elements;
         } listLiteral;
 
         struct {
-            Array *parameters;
-            struct Node *body;
+            Array* parameters;
+            struct Node* body;
         } lambda;
 
         struct {
-            struct Node *subject;
-            Array *cases;
+            struct Node* subject;
+            Array* cases;
         } match;
 
         struct {
-            String *name;
-            Array *fields;
+            String* name;
+            Array* fields;
         } dataClass;
     };
 } Node;
@@ -183,22 +183,22 @@ typedef struct {
     int mainFunctionIndex;
 } Program;
 
-void node_clear(Node *node);
-void node_free(Node *node);
-void program_clear(Program *program);
+void node_clear(Node* node);
+void node_free(Node* node);
+void program_clear(Program* program);
 
 typedef struct {
     size_t errorCount;
     size_t maxErrors;
     ParserResult result;
 
-    Scanner *scanner;
+    Scanner* scanner;
     Token current;
     Token next;
 } Parser;
 
-Parser *parser_new(size_t maxErrors);
-void parser_free(Parser *parser);
-ParserResult parser_parse(Parser *parser, Program *program);
+Parser* parser_new(size_t maxErrors);
+void parser_free(Parser* parser);
+ParserResult parser_parse(Parser* parser, Program* program);
 
 #endif
