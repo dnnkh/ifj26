@@ -22,6 +22,10 @@ bool stack_push(PrecStack *s, PrecItem item)
     return true;
 }
 
+/* [AI] s asistencí ChatGPT, prompt: "Jak najít nejvyšší terminál na zásobníku PSA
+ * a vložit za něj zarážku '<'"
+ * Týká se funkcí stack_top_terminal a stack_insert_marker, zbytek zásobníku je vlastní. */
+
 PrecItem *stack_top_terminal(PrecStack *s)
 {
     for (int i = s->top - 1; i >= 0; i--)
