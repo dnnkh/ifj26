@@ -304,7 +304,7 @@ static void sem_statement(SemContext *ctx, Node *node)
                 sem_statement(ctx, node->whileStatement.body);
             }
             return;
-
+        /* [AI] Claude (Anthropic), prompt: "dopln kontrolu prikazu return podle navratoveho typu funkce" */
         case Return:
             if (node->returnStatement.value == NULL) {
                 if (ctx->has_ret_type && ctx->ret_type != Type_Unit) {
@@ -385,6 +385,8 @@ static void sem_declare_functions(SemContext *ctx, Program *program)
     }
 }
 
+/* [AI] Claude (Anthropic), prompt: "dopln odvozeni navratoveho typu funkce bez explicitniho typu"
+ * (promenna result a kontrola typu na konci funkce) */
 /* 2. průchod: zkontroluje tělo jedné funkce */
 static DataType sem_function_body(SemContext *ctx, Node *fn)
 {
@@ -458,7 +460,7 @@ int semantic_check(Program *program)
     }
 
     sem_declare_functions(&ctx, program);
-
+    /* [AI] Claude (Anthropic), prompt: "dopln odvozeni navratoveho typu funkce bez explicitniho typu" */
     size_t count = array_length(program->globalScope.scope.statements);
 
     for (size_t i = 0; i < count && ctx.error == OK; i++) {
