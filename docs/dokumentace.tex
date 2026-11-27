@@ -51,7 +51,7 @@
         \textbf{Jméno a příjmení} & \textbf{VUT login} & \textbf{Osobní číslo} & \textbf{Podíl bodů (\%)} \\
         \midrule
         \textbf{Bc. Oleg Semenov (vedoucí)} & \textbf{x239664} & \textbf{239664} & \textbf{25 \%} \\
-        {Bc. Mariana Akhmetshina} & {xakhem00} & {237053} & {25 \%} \\
+        {Bc. Mariana Akhmetshina} & {xakhmem00} & {237053} & {25 \%} \\
         {Daniel Nos} & {xnosda00} & {253762} & {25 \%} \\
         {David Tomšů} & {xtomsud00} & {282112} & {25 \%} \\
         \bottomrule
@@ -60,7 +60,7 @@
 
     \vfill
 
-    {\large Brno, [2026] \par}
+    {\large Brno, 2026 \par}
 \end{titlepage}
 
 \newpage
@@ -74,7 +74,7 @@
 \textbf{Sémantická analýza}: Mariana Akhmetshina\\[3mm]
 \textbf{Generátor kódu}: David Tomšů\\[3mm]
 \textbf{Testování}: Oleg Semenov\\[3mm]
-\textbf{Dokumentace}: David Tomšů, Oleg Semenov (diagram koncového automatu)
+\textbf{Dokumentace}: David Tomšů, Oleg Semenov (diagram konečného automatu)
 
 \section{Způsob spolupráce a code review}
 Většina komunikace ohledně projektu probíhala ve společném komunikačním kanálu. Probíhala zde domluva ohledně rozdělení práce a implementačních detailech programu. Také jsme zde probírali případné nedostatky, které byly zjištěny při testech. Program jsme verzovali na GitHub repozitáři, kde jsme vlastní část práce ukládali do samostatných větví a postupně jsme tyto větve propojovali do hlavní.
@@ -108,7 +108,7 @@ Na obrázku níže je blokové schéma překladače zachycující datové toky m
 
 \newpage
 
-\section{Koncový automat lexikálního analyzátoru}
+\section{Konečný automat lexikálního analyzátoru}
 \begin{center}
     \includegraphics[width=1\textwidth, height=0.95\textheight, keepaspectratio]{diagram.pdf}
 \end{center}
@@ -321,7 +321,9 @@ Na obrázku níže je blokové schéma překladače zachycující datové toky m
 \newpage
 
 \section{Využití AI}
-Nástroje umělé inteligence jsme využívali pro vysvětlování částí zadání a specifikace, které nám byly nejasné nebo také k dovysvětlení teorie ohledně problematiky překladačů. Ještě jsme tyto nástroje používali jako pomoc pro generování dílčích částí kódu a také při testování, kdy jsme umělou inteligenci využili pro vytváření jednotlivých testů.
+Při práci na projektu jsme využívali Claude (Anthropic) a ChatGPT k objasnění nejasných částí zadání a specifikace a k vysvětlení teorie překladačů. Tyto nástroje nám také pomáhaly s návrhem dílčích částí kódu, jeho kontrolou, tvorbou testů a hledáním příčin jejich selhání.
+
+Navržené úpravy jsme ověřovali a do projektu je zapracovávali sami. Některé návrhy jsme nepoužili, protože obsahovaly nesprávné názvy polí či funkcí, neodpovídaly struktuře našeho AST nebo je nebylo možné přeložit. Části kódu převzaté z výstupu AI jsme označili komentářem \texttt{[AI]} s použitým promptem.
 
 \vfill
 
